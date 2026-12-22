@@ -4261,9 +4261,13 @@ const helpL = () => HELP[I18N.lang] || HELP.de;
    Bei jedem Release oben in RELNOTES einen Eintrag ergänzen und APP_VER anpassen (build.ps1 bricht ab, wenn beides nicht zur README-Version passt).
    Punkte mit 1 dahinter ändern Form oder Passung bestehender Einstellungen: Dafür gibt es eine Warnung – beim ersten Öffnen der neuen Version
    (wer CageSmith schon benutzt hat) und beim Laden einer Einstellungsdatei aus einer älteren Version (Dateien tragen seit v7.14 "_ver"). */
-const APP_VER = '7.14';
+const APP_VER = '7.14.1';
 const RN_BASE = '7.11';                 // letzte Version ohne gemerkte Versionsnummer: bisherige Nutzer gelten als auf diesem Stand
+const RN_OLD_UNTIL = '2027-06-30';      // bis dahin zeigt die Begrüßung (Erstbesuch) zusätzlich die ⚠-Punkte seit v7.11: frühere v7.11-Nutzer sind von Neulingen nicht zu unterscheiden
 const RELNOTES = [
+  { v: '7.14.1', d: '2026-12-22',
+    de: [['Beim ersten Besuch öffnet sich die Seite „Über“ mit Hinweisen zum Start; die Versionshinweise erreichen jetzt auch frühere Nutzer.']],
+    en: [['On the first visit the “About” page opens with tips to get started; the release notes now also reach earlier users.']] },
   { v: '7.14', d: '2026-12-22',
     de: [['Externes Schloss: statt des Einsteckschlosses eine durchgehende Bohrung für den Bügel eines Vorhängeschlosses („Bügel-Ø“, „Bohrung höher“). Beim Einschalten werden passende Werte angeboten.'],
          ['Fenster: Die Querringe laufen jetzt in allen Spalten durchgehend um. Zu kurze Fenster enden mit einer sauberen Kante, neuer Regler „Mindest-Fensterlänge“. Käfige mit starker Biegung sehen dadurch anders aus.', 1],
@@ -4287,10 +4291,14 @@ const RELNOTES = [
 const RN_T = {
   de: { tab: 'Neuigkeiten', head: (v) => 'Neu in CageSmith v' + v, ok: 'OK',
         warn: '⚠ = geänderte Form oder Passung. Ring und Käfig nicht aus verschiedenen Versionen mischen: beide mit derselben Version erzeugen und vor dem Tragen die Passung prüfen (Passungstest).',
-        file: (v) => 'Diese Einstellungen stammen aus ' + (v ? 'v' + v : 'einer älteren Version') + '. Seitdem rechnet CageSmith einzelne Formen anders:' },
+        file: (v) => 'Diese Einstellungen stammen aus ' + (v ? 'v' + v : 'einer älteren Version') + '. Seitdem rechnet CageSmith einzelne Formen anders:',
+        intro: '<p style="margin:0 0 6px"><b>Willkommen bei CageSmith!</b> Vor dem ersten Druck bitte <a href="#" data-go="safe">Sicherheit &amp; Notfall</a> lesen und zuerst den <a href="#" data-go="fit">Passungstest</a> drucken. Wie man richtig misst, steht unter <a href="#" data-go="measure">Maße nehmen</a>.</p><p style="margin:0">Was sich zuletzt geändert hat: <a href="#" data-go="news">Neuigkeiten</a>.</p>',
+        old: '⚠ Schon vor v7.12 benutzt? Seitdem haben sich Form oder Passung geändert:' },
   en: { tab: 'What’s new', head: (v) => 'New in CageSmith v' + v, ok: 'OK',
         warn: '⚠ = changed shape or fit. Do not mix ring and cage from different versions: generate both with the same version and check the fit before wearing (fit test).',
-        file: (v) => 'These settings come from ' + (v ? 'v' + v : 'an older version') + '. Since then CageSmith calculates some shapes differently:' },
+        file: (v) => 'These settings come from ' + (v ? 'v' + v : 'an older version') + '. Since then CageSmith calculates some shapes differently:',
+        intro: '<p style="margin:0 0 6px"><b>Welcome to CageSmith!</b> Before the first print, please read <a href="#" data-go="safe">Safety &amp; emergency</a> and print the <a href="#" data-go="fit">fit test</a> first. How to measure correctly is explained under <a href="#" data-go="measure">Taking measurements</a>.</p><p style="margin:0">What has changed recently: <a href="#" data-go="news">What’s new</a>.</p>',
+        old: '⚠ Used CageSmith before v7.12? Since then shape or fit have changed:' },
 };
 const rnT = () => RN_T[I18N.lang] || RN_T.de;
 const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
@@ -4319,7 +4327,13 @@ function rnBox(head, body, warn) {
   document.addEventListener('keydown', onKey);
   document.body.appendChild(bg); b.focus();
 }
-/* beim Start: neue Version seit dem letzten Besuch? (Erstbesucher sehen nichts) */
+/* Begrüßung oben im Reiter „Über“ beim Erstbesuch (bis RN_OLD_UNTIL mit den ⚠-Punkten seit RN_BASE) */
+function rnIntro() {
+  const T = rnT(), old = Date.now() <= Date.parse(RN_OLD_UNTIL + 'T23:59:59') && rnGeo(RN_BASE);
+  return '<div style="padding:8px 10px;border-radius:6px;background:#eef5ff;border:1px solid #b9d3f0;margin:4px 0 12px">' + T.intro
+    + (old ? '<p style="margin:10px 0 0"><b>' + T.old + '</b></p>' + rnHTML(RN_BASE, true) + '<p style="margin:4px 0 0">' + T.warn + '</p>' : '') + '</div>';
+}
+/* beim Start: neue Version seit dem letzten Besuch? Erstbesuch (nichts gemerkt): Hilfe auf „Über“ mit Begrüßung */
 function rnOnStart() {
   let seen = null, used = false;
   try {
@@ -4327,11 +4341,12 @@ function rnOnStart() {
     used = !!(localStorage.getItem('cagesmithLang') || localStorage.getItem('cagesmithExportHint') || localStorage.getItem('stlgen3dm'));
     localStorage.setItem('cagesmithVer', APP_VER);
   } catch (e) { return; }
-  if (!seen) { if (!used) return; seen = RN_BASE; }
+  if (!seen && !used) { helpOpen('about', true); return; }
+  if (!seen) seen = RN_BASE;
   if (!verLt(seen, APP_VER)) return;
   rnBox(rnT().head(APP_VER), rnHTML(seen), rnGeo(seen) ? rnT().warn : '');
 }
-function helpOpen(tab) {
+function helpOpen(tab, intro) {
   const H = helpL(), dlg = $('#helpDlg');
   $('#helpTitle').textContent = H.title; $('#helpX').title = H.close;
   const tabs = H.tabs.slice(); tabs.splice(tabs.length - 1, 0, ['news', rnT().tab, '']);
@@ -4340,9 +4355,11 @@ function helpOpen(tab) {
     const x = tabs.find(x => x[0] === id) || tabs[0];
     $('#helpTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === x[0]));
     $('#helpBody').innerHTML = x[0] === 'news' ? rnHTML(null) + '<p class="warn">' + rnT().warn + '</p>' : x[2]; $('#helpBody').scrollTop = 0;
+    if (x[0] === 'about' && intro) $('#helpBody').insertAdjacentHTML('afterbegin', rnIntro());
     if (x[0] === 'about') { const o = $('#helpOnline'); if (o) { $('#helpBody').appendChild(o); o.style.display = ''; } }
   };
   $('#helpTabs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => show(b.dataset.t)));
+  $('#helpBody').onclick = (e) => { const g = e.target.closest && e.target.closest('[data-go]'); if (g) { e.preventDefault(); show(g.dataset.go); } };   // Verweise in der Begrüßung
   show(tab || 'safe');
   dlg.style.display = 'flex';
 }
@@ -4394,7 +4411,7 @@ rnOnStart();                                             // Versionshinweise nac
 </style>
 <script>
 (() => {
-  const NAME = 'CageSmith', VERSION = '7.14', DATUM = '22.12.2026';
+  const NAME = 'CageSmith', VERSION = '7.14.1', DATUM = '22.12.2026';
   const HOST = 'cagesmith3d.github.io', PAGES = 'https://cagesmith3d.github.io/cagesmith/', REPO = 'https://github.com/cagesmith3d/cagesmith', UNTERSTUETZEN = '';
   const EN = typeof I18N !== 'undefined' && I18N.en;
   const T = EN ? {

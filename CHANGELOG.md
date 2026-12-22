@@ -1,5 +1,8 @@
 # Changelog
 
+## v7.14.1 – 2026-12-22
+- First visit opens “About” with a welcome (safety, fit test, measuring, what's new); until mid-2027 it also lists the shape/fit changes for users of v7.11 / Beim ersten Besuch öffnet sich „Über“ mit Begrüßung (Sicherheit, Passungstest, Maße nehmen, Neuigkeiten); bis Mitte 2027 zusätzlich die Form-/Passungsänderungen für Nutzer von v7.11.
+
 ## v7.14 – 2026-12-22
 - External lock option: through bore for a padlock shackle (shackle Ø, raise bore), recommended values offered on switching on / Externes Schloss: durchgehende Bohrung für den Bügel eines Vorhängeschlosses (Bügel-Ø, Bohrung höher), empfohlene Werte beim Einschalten.
 - ⚠ Cross rings run all the way round in every column, short windows end with a clean edge (“Minimum window length”); cages with a strong bend look different / Querringe laufen durchgehend um, zu kurze Fenster enden sauber („Mindest-Fensterlänge“); Käfige mit starker Biegung sehen anders aus.
