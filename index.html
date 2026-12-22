@@ -16,6 +16,11 @@ html,body{margin:0;height:100%;background:var(--bg)}
 #app{display:grid;grid-template-columns:370px 1fr;height:100vh}
 #side{border-right:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:12px 14px 40px}
 #side h1{font-size:16px;margin:2px 0 2px}
+#topBtns{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin:0 0 2px}
+#helpBtn{padding:3px 8px;font-size:12px;border-color:var(--acc);color:var(--acc);font-weight:600}
+#langSw{display:flex}#langSw button{padding:2px 6px;font-size:11px;border-radius:0;margin-left:-1px}
+#langSw button:first-child{border-radius:5px 0 0 5px;margin-left:0}#langSw button:last-child{border-radius:0 5px 5px 0}
+#langSw button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 #side .sub{color:var(--muted);font-size:12px;margin-bottom:10px}
 .row{display:flex;gap:8px;align-items:center;margin:6px 0}
 .row label{flex:1;font-size:12.5px}
@@ -150,6 +155,16 @@ details.grp.base>summary::after{content:""}
 #veTable td{padding:2px 8px;border-top:1px solid #f0f0f0}#veTable td:nth-child(2),#veTable td:nth-child(3){text-align:right;white-space:nowrap}#veTable td:nth-child(4){text-align:center}
 #veTable tr.diff td:nth-child(3){color:#b45309;font-weight:600}
 #veTable tr.veSub td{font-weight:600;color:var(--acc2);padding-top:6px}
+#helpDlg{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.35);align-items:center;justify-content:center}
+#helpDlg .hBox{background:#fff;border-radius:10px;width:min(760px,96vw);height:min(720px,92vh);display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#helpDlg .hHead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px}
+#helpTabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px 0;border-bottom:1px solid var(--line)}
+#helpTabs button{border-radius:6px 6px 0 0;border-bottom:none;margin-bottom:-1px;font-size:12.5px}
+#helpTabs button.on{background:var(--panel);border-color:var(--line);border-bottom:1px solid var(--panel);font-weight:600;color:var(--acc)}
+#helpBody{flex:1;overflow:auto;padding:10px 18px 16px;font-size:13.5px;line-height:1.5}
+#helpBody h3{font-size:14px;margin:14px 0 4px}#helpBody ul,#helpBody ol{margin:4px 0;padding-left:22px}#helpBody li{margin:3px 0}#helpBody p{margin:6px 0}
+#helpBody .warn{background:#fdecea;border:1px solid #e6a39b;border-radius:6px;padding:8px 10px;margin:6px 0 8px}
+#helpBody a{color:var(--acc2)}
 </style>
 </head>
 <body>
@@ -175,8 +190,13 @@ details.grp.base>summary::after{content:""}
     </div>
   </div>
 </div></div>
+<div id="helpDlg" translate="no" role="dialog" aria-modal="true" aria-labelledby="helpTitle" style="display:none"><div class="hBox">
+  <div class="hHead"><b id="helpTitle"></b><span style="flex:1"></span><button id="helpX" type="button">✕</button></div>
+  <div id="helpTabs"></div><div id="helpBody"></div>
+</div></div>
 <div id="app">
   <aside id="side">
+    <div id="topBtns"><button id="helpBtn" type="button" title="Sicherheitshinweise, Maße nehmen, Passungstest, Druck">Hilfe &amp; Sicherheit</button><span id="langSw" translate="no" title="Sprache / Language"><button type="button" data-lang="de">DE</button><button type="button" data-lang="en">EN</button></span></div>
     <h1>CageSmith &middot; Käfig &amp; Ring</h1>
     <div class="sub">Parametrischer Generator &middot; alle Maße in mm</div>
     <div class="row varRow" id="umRow"><label for="umSel">Nutzermaße</label>
@@ -316,13 +336,45 @@ function ringSection(x, y, z) {
 }
 /* Außenkontur des Rings im Grundriss: vordere X-Kante bei Höhe y */
 function contourX(y, off) {
-  const a = D.rA + D.rt, b = D.rB + D.rt, rc = D.rRc + D.rt, ay = Math.abs(y);
+  const a = D.rA + D.rtOut, b = D.rB + D.rtOut, rc = D.rRc + D.rtOut, ay = Math.abs(y);
   if (ay <= b - rc) return D.ringCX + a + off;
   const dy = ay - (b - rc), R = rc + off;
   if (dy >= R) return D.ringCX + a - rc;
   return D.ringCX + a - rc + Math.sqrt(R * R - dy * dy);
 }
-function ringPlanOuter(x, y) { return rr2(x - D.ringCX, y, D.rA + D.rt, D.rB + D.rt, D.rRc + D.rt); }
+function ringPlanOuter(x, y) { return rr2(x - D.ringCX, y, D.rA + D.rtOut, D.rB + D.rtOut, D.rRc + D.rtOut); }
+/* Flaches Ringprofil (v7.13): abgerundetes Rechteck B × H (Radius R) im Querschnitt (u = nach außen, v = nach oben),
+   als Ganzes gewölbt (Parabel, + = Mitte nach oben) und um seine Mitte gedreht (+ = Außenkante nach oben) */
+function flatProfile(u, v) {
+  const a = u * D.pCos + v * D.pSin; let b = -u * D.pSin + v * D.pCos;
+  const ac = clamp(a, -D.pHW, D.pHW);
+  b -= D.pBend * 0.5 - D.pK * ac * ac;                                   // Mittellinie des Profils (Mitte +W/2, Kanten −W/2)
+  const sl = 2 * D.pK * ac;
+  return rr2(a, b, D.pHW, D.pHH, D.pR) / Math.sqrt(1 + sl * sl);
+}
+function flatSetup(d) {                                                 // Hilfsgrößen + Ausdehnung (innen/außen/oben/unten) aus der Kontur
+  d.pHW = Math.max(0.5, P.rPW / 2); d.pHH = Math.max(0.3, P.rPH / 2);
+  d.pR = clamp(+P.rPR || 0, 0, Math.min(d.pHW, d.pHH));
+  d.pBend = +P.rPBend || 0; d.pK = d.pBend / (d.pHW * d.pHW);         // Wölbung = Pfeilhöhe Mitte ↔ Kanten
+  const al = (+P.rPRot || 0) * PI / 180; d.pCos = Math.cos(al); d.pSin = Math.sin(al);
+  const pts = [], r = d.pR, cx = d.pHW - r, cy = d.pHH - r, n = 24;
+  for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, PI / 2], [-1, -1, PI], [1, -1, 1.5 * PI]])
+    for (let i = 0; i <= n; i++) { const t = a0 + PI / 2 * i / n; pts.push([sx * cx + r * Math.cos(t), sy * cy + r * Math.sin(t)]); }
+  for (let i = 0; i <= 40; i++) { const a = -cx + 2 * cx * i / 40; pts.push([a, d.pHH], [a, -d.pHH]); }   // nur die geraden Kanten (bis zum Eckbogen), sonst zählen die spitzen Ecken mit
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; const NT = 64, top = new Float64Array(NT + 1).fill(-1e9), P2 = [];
+  for (const [a, b0] of pts) { const b = b0 + d.pBend * 0.5 - d.pK * a * a;
+    const u = a * d.pCos - b * d.pSin, v = a * d.pSin + b * d.pCos; P2.push([u, v]);
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  d.rtIn = -u0; d.rtOut = u1; d.rtUp = v1; d.rtDn = -v0;
+  for (const [u, v] of P2) { const k = Math.round((u - u0) / (u1 - u0 || 1) * NT); top[k] = Math.max(top[k], v); }
+  for (let k = 1; k <= NT; k++) if (top[k] < -1e8) top[k] = top[k - 1];
+  for (let k = NT - 1; k >= 0; k--) if (top[k] < -1e8) top[k] = top[k + 1];
+  d.pTop = top; d.pNT = NT;
+}
+function flatTop(u) {                                                   // Oberkante des Profils bei u (für den „Schatten“)
+  const f = clamp((u + D.rtIn) / (D.rtIn + D.rtOut || 1), 0, 1) * D.pNT, i = Math.min(D.pNT - 1, f | 0), t = f - i;
+  return D.pTop[i] * (1 - t) + D.pTop[i + 1] * t;
+}
 /* größte Konturhöhe im Umkreis rho (stetig; Wölbungen sind getrennte Parabeln in X und Y) */
 function ringZcMax(x, y, rho) {
   const term = (k, c, lim) => {
@@ -428,7 +480,7 @@ function cageRb(u, cp, sp) {                                // wie cageR, ohne E
 }
 /* Rand-Tabelle: axiale Lage tR(psi) des Randwulsts, Abstand zum Ring = cGap */
 const NRIM = 180; let RIM = null, RIMD = null;
-function ringSolid(x, y, z) { ringSection(x, y, z); return Math.hypot(RQ.u, RQ.v) - D.rt; }
+function ringSolid(x, y, z) { ringSection(x, y, z); return D.flat ? flatProfile(RQ.u, RQ.v) : Math.hypot(RQ.u, RQ.v) - D.rt; }
 function buildRim() {
   RIM = new Float64Array(NRIM + 1);
   const o = {}, target = P.cGap + D.rimR; let nBad = 0;
@@ -438,7 +490,7 @@ function buildRim() {
       axisAt(t, o); const R = cageR(t / D.L, cp, sp);
       const nX = Math.cos(o.p) * D.e1x + Math.sin(o.p) * D.d0x, nZ = Math.cos(o.p) * D.e1z + Math.sin(o.p) * D.d0z;
       const X = o.x + R * cp * nX, Y = D.C0y + R * sp, Z = o.z + R * cp * nZ;
-      return Z - (ringZc(X, Y) + D.rt) - target;           // senkrecht über der Ringkontur (folgt Wölbung)
+      return Z - (ringZc(X, Y) + D.rtUp) - target;           // senkrecht über der Ringkontur (folgt Wölbung)
     };
     let a = -EXT0 + 1, fa = f(a), b = a, fb = fa;
     if (fa > 0) { RIM[k] = a; nBad++; continue; }
@@ -492,19 +544,25 @@ function seg2(px, py, ax, ay, bx, by) {        // Abstand Punkt–Strecke (2D)
 function derive(p) {
   P = p; const d = {}; D = d; d.warn = [];
   // Bedien-Regler -> interne Größen (v6.9): Nasenhöhen gesamt, eine Wand um Bolzen/Nase, ein Spiel Ring<->Käfig, Ringmitte fest
+  // Externes Schloss: statt Einsteckschloss ein glatter, durchgehender Zylinder für den Bügel (Ø lShD). Intern: Bolzen ohne Nase/Nocken, quer durch den ganzen Kasten.
+  d.ext = !!+P.lExt;
+  if (d.ext) { P.lBoreD = Math.max(1, +P.lShD || 6); P.lTabW = 0; P.lTabHt = P.lBoreD / 2 + 0.5; P.lCamTabW = 0; P.lCamTabHt = P.lBoreD / 2 + 0.5; P.lLobeLen = 0; P.lCamAng = 0; P.lSide = 1; }
   P.lTabH = Math.max(0.5, P.lTabHt - P.lBoreD / 2); P.lCamTabH = Math.max(0.5, P.lCamTabHt - P.lBoreD / 2);
   P.lWall = P.bWall; P.bTop = P.bWall; P.tTongue = P.tFit; P.tWeb = P.tFit; P.rZ0 = -0.9;
   d.sy = (+P.lSide === 2) ? -1 : 1;
   // Gehäuse symmetrisch, Schloss über Einstecktiefe (abgeleitete Werte; alte JSON-Felder werden in der App umgerechnet)
   P.hYmin = -P.hWidth / 2; P.hYmax = P.hWidth / 2;
   const depthMax = P.hWidth / 2 - P.hWallMin;                // Einstecktiefe ab Mitte (Bolzenende), Wand am Bohrungsende bleibt
-  if (P.lEndM > depthMax) d.warn.push('Einstecktiefe begrenzt auf ' + depthMax.toFixed(1) + ' mm ab Mitte (Wand am Bohrungsende)');
-  P.lEnd = Math.max(P.hYmin + 1, Math.min(P.lEndM, depthMax));
+  if (d.ext) P.lEndM = P.hWidth / 2 + 12;                    // Bügel läuft durch (beide Endwände offen)
+  if (!d.ext && P.lEndM > depthMax) d.warn.push('Einstecktiefe begrenzt auf ' + depthMax.toFixed(1) + ' mm ab Mitte (Wand am Bohrungsende)');
+  P.lEnd = d.ext ? P.lEndM : Math.max(P.hYmin + 1, Math.min(P.lEndM, depthMax));
   d.hYmin = P.hYmin; d.hYmax = P.hYmax; d.lEnd = P.lEnd;
   // Ring
-  d.rt = P.rTubeD / 2; d.ringCX = -(P.rInL / 2 + d.rt);
-  d.rA = P.rInL / 2 + d.rt; d.rB = P.rInW / 2 + d.rt;
-  d.rRc = Math.min(P.rCorner, P.rInL / 2, P.rInW / 2) + d.rt;
+  d.rt = P.rTubeD / 2; d.flat = !!+P.rFlat;
+  if (d.flat) flatSetup(d); else { d.rtIn = d.rtOut = d.rtUp = d.rtDn = d.rt; }
+  d.ringCX = -(P.rInL / 2 + d.rtIn);                       // Mittellinie = Innenkante + innere Profil-Ausdehnung (Innenmaß bleibt)
+  d.rA = P.rInL / 2 + d.rtIn; d.rB = P.rInW / 2 + d.rtIn;
+  d.rRc = Math.min(P.rCorner, P.rInL / 2, P.rInW / 2) + d.rtIn;
   d.ySide = d.rB; d.xSide = d.rA;
   d.kY = P.rBendY / (d.ySide * d.ySide); d.kX = P.rBendX / (d.xSide * d.xSide);
   d.slotAng = (P.rSlotAng || 0) * PI / 180;
@@ -513,9 +571,30 @@ function derive(p) {
   d.zFront = ringZc(0, 0);
   d.zL = d.zFront + P.lAxisDz;                          // Schlossachse
   // Schloss (Dummy-Maße) – ohne Aufsatz: Profil durchgehend
-  P.lLen = 68.9; P.lBodyD = P.lBoreD; P.lFrontLen = P.lLen; P.cOffY = 0;   // entfallene Parameter (Aufsatz, Querversatz)
+  P.lLen = d.ext ? P.hWidth + 24 : 68.9; P.lBodyD = P.lBoreD; P.lFrontLen = P.lLen; P.cOffY = 0;   // entfallene Parameter (Aufsatz, Querversatz)
   d.bodyOff = 0;
   d.yF0 = P.lEnd - P.lFrontLen;
+  // Flacher Ring und externes Schloss: Schlossachse automatisch so hoch, dass das Schloss (Bohrungs-Ø, ohne Spiel) 0,6 mm über der
+  // Ring-Oberseite liegt (Platz für den Schlüssel). Ring-Oberkante je Stelle unter dem Schloss von oben abgetastet => Rohr/Profil,
+  // Wölbung/Drehung/Ringbiegung inklusive (sEnd ist hier noch nicht gesetzt => Rohr ohne Hohlraum). Externes Schloss: + „Bohrung höher“.
+  if (d.flat || d.ext) {
+    const R = P.lBoreD / 2, GAP = 0.6, yA = Math.min(P.lEnd - P.lLen, P.lEnd), yZ = Math.max(P.lEnd - P.lLen, P.lEnd);
+    const zTop = d.zFront + d.rtUp + 25;
+    let zl = -1e9;
+    for (let iy = 0; iy <= 160; iy++) {
+      const y = (yA + (yZ - yA) * iy / 160) * d.sy;
+      for (let ix = -8; ix <= 8; ix++) {
+        const x = R * ix / 8.5;
+        let z = zTop, hit = false;
+        for (let it = 0; it < 200 && z > zTop - 60; it++) { const dd = ringTube(x, y, z); if (dd < 0.005) { hit = true; break; } z -= Math.max(dd, 0.01); }
+        if (hit) zl = Math.max(zl, z + GAP + Math.sqrt(R * R - x * x));
+      }
+    }
+    if (zl > -1e8) d.zL = zl;
+  }
+  // Externes Schloss: Bohrung (und damit der ganze Kasten) um lShDz höher – Platz für den Schlosskörper über dem Ring
+  d.extDz = d.ext ? Math.max(0, +P.lShDz || 0) : 0;
+  d.zL += d.extDz;
   d.lobeR = Math.hypot(P.lCamTabW / 2, P.lCamTabH);
   // Schlosskasten-Profil („Tropfen“, nach Nutzer-Modell): Kreis um die Bohrung + Flanken unter bAng + flache Oberkante über der Nase
   d.bR = P.lBoreD / 2 + P.lWall;                            // Kreis um die Bohrung (Wand lWall)
@@ -573,6 +652,12 @@ function derive(p) {
     d.slotLock = P.rSlotPct >= 100 && (+P.rSlotLock || 0) > 0;
     if (d.slotLock) d.sEnd = Math.min(tot - 2.5, d.sMax + +P.rSlotLock); }   // vorn mittig bleibt ein Steg (sonst Spitzkante)
   d.slotHalf = P.rSlotPct >= 100 ? 1e9 : d.sEnd;          // bei 100 % volle Breite bis zum Ende
+  if (d.flat) { d.sEnd = 0; d.slotLock = false; }          // flaches Profil: massiv, ohne Schlitz/Hohlraum
+  if (d.ext && !d.flat) {                                  // externes Schloss: Schlitz-/Hohlraumlänge auf den ganzen Ring bezogen, 100 % = vollständiges C
+    const bx = d.rA - d.rRc, by = d.rB - d.rRc, tot = 2 * by + PI * d.rRc + 2 * bx;   // (unter Kasten/Segmenten wirkt es nur im Rohr, s. ringPartRaw)
+    d.slotLock = false; d.sEnd = (tot + 1) * clamp(P.rSlotPct, 0, 100) / 100;
+    d.slotHalf = P.rSlotPct >= 100 ? 1e9 : d.sEnd;
+  }
   // Käfig
   const tl = P.cTilt * PI / 180;
   d.d0x = -Math.sin(tl); d.d0z = Math.cos(tl); d.e1x = Math.cos(tl); d.e1z = Math.sin(tl);
@@ -584,7 +669,7 @@ function derive(p) {
   if (+P.cBulge) { d.bulL = Math.max(2, +P.cBulgeL || 0); d.A1 += (+P.cBulgeH || 0) / 2; d.B1 += (+P.cBulgeW || 0) / 2; }
   d.Rm0 = (d.A0 + d.B0) / 2; d.Rm1 = (d.A1 + d.B1) / 2;
   d.C0x = d.ringCX + P.cOffX; d.C0y = P.cOffY;
-  d.C0z = ringZc(d.C0x, d.C0y) + d.rt + P.cGap + d.rimR;
+  d.C0z = ringZc(d.C0x, d.C0y) + d.rtUp + P.cGap + d.rimR;
   // Achslänge wird aus der Innenlänge berechnet (v7.0) – setLen() setzt alles, was von L abhängt
   d.prog = clamp((P.cBendProg || 0) / 100, -1, 1);
   const bulL0 = d.bulL, Rout = Math.max(d.A0, d.A1) + P.cWall / 2 + 3;
@@ -617,7 +702,7 @@ function derive(p) {
     d.flatRc += Math.abs(d.flatA * sa * ca * (d.aOut * d.aOut - ro * ro)) / (h * h);
     if (d.holeR > 0 && r < d.holeR + (+P.fOn ? P.fWall : 0) + 1.5) d.warn.push('Auflage an der Spitze kaum größer als die Öffnung – Auflage-Ø erhöhen');
   }
-  d.nBars = Math.max(3, Math.round(P.cBarsN)); d.sector = 2 * PI / d.nBars;
+  d.nBars = Math.max(1, Math.round(P.cBarsN)); d.sector = 2 * PI / d.nBars;
   d.phase = P.cPhase * PI / 180;
   { const a = clamp(+P.cTwist || 0, 0, 45) * PI / 180; d.twT = Math.tan(a); d.twC = Math.cos(a); }
   d.stag = clamp((P.cStagger || 0) / 100, 0, 0.95);
@@ -652,16 +737,31 @@ function derive(p) {
   if (warnBend) d.warn.push(warnBend);
   d.Li = d.L - D.tRm + d.tipIn;
   if (clampedLi) d.warn.push('Innenlänge mind. ' + d.Li.toFixed(1) + ' mm bei dieser Neigung/Kuppe (kürzer: Kuppe flacher oder Neigung kleiner)');
+  // Einheitliche Fensterzahl für alle Spalten => Querstreben laufen als durchgehende Ringe um.
+  // Die Ringzahl wird nie reduziert: wo die Wand kurz ist (Innenseite der Biegung), werden die Fenster kürzer (zu kurze schließt nur die Mindest-Fensterlänge).
+  { d.cells = Math.max(1, Math.round(P.cRingsN) + 1);
+    const minL = +P.cWinMinL || 0;
+    if (P.cWinOn == null || +P.cWinOn) {
+      const sB = d.SEnd - P.cSolidTip; let minOpen = 1e9;
+      for (let i = 0; i < 72; i++) {
+        const psi = 2 * PI * i / 72, cp = Math.cos(psi), dr = cageR(0.5, cp, Math.sin(psi)) * cp;
+        let c = Math.floor((psi - d.phase) / d.sector); c = ((c % d.nBars) + d.nBars) % d.nBars;
+        const sA = rimT(psi) + ((d.lowCols[c] && P.cSolidLow > P.cSolidStart) ? P.cSolidLow : P.cSolidStart);
+        minOpen = Math.min(minOpen, ((sB + dr * phiAt(sB)) - (sA + dr * phiAt(sA))) / d.cells - P.cBarW);
+      }
+      if (minOpen < 2 && !(minL > 0)) d.warn.push('Fenster an der kürzesten Stelle nur ' + Math.max(0, minOpen).toFixed(1) + ' mm lang – Mindest-Fensterlänge setzen (oder weniger Querringe, schmalere Streben, weniger Biegung)');
+    }
+  }
   if (lift > 0) d.warn.push('Käfig um ' + lift + ' mm angehoben, damit der Ringabstand überall eingehalten wird');
   if (nb >= 1000) d.warn.push('Käfigwand unterschreitet den Ringabstand – Biegung, Neigung oder Ø prüfen');
   else if (nb > 0) d.warn.push('Randlinie beginnt unterhalb des Käfigrohrs (' + Math.round(nb / NRIM * 360) + '°) – Neigung prüfen');
   const rb = rimPoint(PI), rs = rimPoint(PI / 2), rf = rimPoint(0);
   d.rimBackX = rb[0]; d.rimBackZ = rb[2]; d.rimFrontX = rf[0]; d.rimSideY = rs[1]; d.rimSideZ = rs[2];
-  d.ringBelowBack = [rb[0], ringZc(rb[0], rb[1]) + d.rt];   // Ringkontur-Höhe direkt unter dem Rand
-  d.ringBelowSide = [rs[1], ringZc(rs[0], rs[1]) + d.rt];
+  d.ringBelowBack = [rb[0], ringZc(rb[0], rb[1]) + d.rtUp];   // Ringkontur-Höhe direkt unter dem Rand
+  d.ringBelowSide = [rs[1], ringZc(rs[0], rs[1]) + d.rtUp];
   buildFoot(); d.hTrimT = Math.max(4, P.hFillet + P.cBarW / 2 + 2.5, P.hFillet + 1.5);
   { let hm = -1; const xh = -d.hCore;                    // Schürzenhöhe am Gehäuse (Rand über Rohrscheitel)
-    for (let i = 0; i < 360; i++) { const q = rimPoint(2 * PI * i / 360); if (Math.abs(q[0] - xh) < 3) { const zb = Math.max(-P.hBottom, ringZc(q[0], q[1]) + d.rt + P.tTongue + 0.5 - d.zL); hm = Math.max(hm, q[2] - d.zL - zb); } }
+    for (let i = 0; i < 360; i++) { const q = rimPoint(2 * PI * i / 360); if (Math.abs(q[0] - xh) < 3) { const zb = Math.max(-P.hBottom, ringZc(q[0], q[1]) + d.rtUp + P.tTongue + 0.5 - d.zL); hm = Math.max(hm, q[2] - d.zL - zb); } }
     d.skH = hm > 2 ? hm : Math.max(2, d.hTop); }
   const cb = cageBounds(); buildGrid(cb);
   d.fa1 = d.aOut - P.fTubeLen; d.fa2 = d.fa1 - P.fConeLen;
@@ -686,15 +786,16 @@ function derive(p) {
 }
 
 /* ---------- Ring ---------- */
-let G_ringRem = 1e9;                                       // Hohlraum/Schlitz des Rohrs (< 0 = entfernt), für den Überlauf in den Schlosskanal
+let G_ringRem = 1e9, G_ringIn = 1e9;                     // G_ringIn: Hohlraum + Schlitz nur innerhalb der Rohr-Außenfläche                                       // Hohlraum/Schlitz des Rohrs (< 0 = entfernt), für den Überlauf in den Schlosskanal
 function ringTube(x, y, z) {
-  G_ringRem = 1e9;
+  G_ringRem = 1e9; G_ringIn = 1e9;
   ringSection(x, y, z);
   const u = RQ.u, v = RQ.v, rho = Math.sqrt(u * u + v * v);
+  if (D.flat) return flatProfile(u, v);
   let d = rho - D.rt;
   if (P.rWall < D.rt - 0.3 && D.sEnd > 0.05) {
     const Rmid = D.rt - P.rWall / 2, hw = P.rWall / 2;
-    let dC = Math.abs(rho - Rmid) - hw;                    // Rohrwand
+    let dC = Math.abs(rho - Rmid) - hw, slotCh = 1e9;      // Rohrwand; slotCh < 0 im Schlitzkanal (für G_ringIn)
     if (+P.rSlot) {                                        // C-Profil: Spalt in Richtung slotAng, runde Lippen
       let a = Math.atan2(v, u) - D.slotAng; a = Math.atan2(Math.sin(a), Math.cos(a));
       let beta = D.slotBeta;
@@ -702,6 +803,8 @@ function ringTube(x, y, z) {
         const e = Math.max(1, P.rSlotW), r = D.slotHalf - ringArc();
         beta = r <= 0 ? 0 : (r < e ? beta * Math.sin(PI / 2 * r / e) : beta);
       }
+      { const cs = Math.cos(D.slotAng), sn = Math.sin(D.slotAng), wS = beta > 0 ? P.rSlotW / 2 * Math.min(1, beta / D.slotBeta) : -1;
+        slotCh = Math.max(Math.abs(-u * sn + v * cs) - wS, -(u * cs + v * sn)); }   // Kanal: Breite rSlotW in Schlitzrichtung, nur auf der Schlitzseite
       if (Math.abs(a) < beta) {
         const c = D.slotAng + (a >= 0 ? beta : -beta);
         dC = Math.hypot(u - Rmid * Math.cos(c), v - Rmid * Math.sin(c)) - hw;
@@ -709,6 +812,9 @@ function ringTube(x, y, z) {
     }
     let rem = Math.max(d - 0.5, -dC);                       // Hohlraum + Spalt (Spalt läuft 0,5 mm über die Außenfläche, keine Haut)
     rem = smax(rem, ringArc() - D.sEnd, 1.5);               // endet mit der Schlitzlänge, spätestens vor dem Schloss (Abschluss quer zum Rohr)
+    // Hohlraum + nur der gerade Schlitzkanal (bis 0,5 mm über die Rohrfläche). Nicht rem: neben den runden Lippenenden ist der Spalt breiter –
+    // das schnitt eine dünne Schale in die Sockel-Hohlkehle, außen blieben lose Fransen stehen.
+    G_ringIn = smax(Math.min(rho - (D.rt - P.rWall), Math.max(slotCh, d - 0.5)), ringArc() - D.sEnd, 1.5);
     d = Math.max(d, -rem); G_ringRem = rem;
     if (D.slotLock) {                                      // für die Segmente: nur Innenraum + Spalt (ohne den 0,5-mm-Außenmantel, sonst Inselchen)
       let cav = rho - (D.rt - P.rWall);
@@ -756,17 +862,42 @@ function ringPartRaw(x, y, z) {
   let d = ringTube(x, y, z);
   const ly = y * D.sy, zz = z - D.zL;
   const yc = Math.max(D.yT0 - ly, ly - D.yT1);
-  d = smin(d, Math.max(profileSDF(x, zz), yc, lowCham(x, ly, zz) + D.lcOff), 1.2);   // Ring-Segmente (Tropfen) auf dem Rohr; Eckfase um Hüllenwand + Spiel nach innen versetzt (v7.3)
+  // Ring-Segmente (Tropfen) auf dem Rohr; Eckfase um Hüllenwand + Spiel nach innen versetzt (v7.3).
+  // Flacher Ring / externes Schloss: Segment mit senkrechtem Steg (Breite = Tropfen an der Achse) bis zur Ringmitte – sonst schweben die Segmente, wenn die Achse hoch liegt
+  // Unterkante von Steg und Sockel: flach = Ringmitte; Rundrohr = Rohroberfläche (0,3 mm überlappend) – sonst entsteht seitlich am Rohr ein
+  // dünner Keil über dem Schlitz (Häutchen). q = Abstand zur Mittellinie im Grundriss.
+  // bot > 0 = unterhalb der Unterkante (Rohr: exakt im Rohrquerschnitt, u/v aus ringSection)
+  let bot = 0, q = 0;
+  if (D.flat) bot = ringZc(x, y) - z;
+  else if (D.ext) { ringSection(x, y, z); q = RQ.u; bot = Math.max(Math.abs(q) - (D.rt - 0.3), Math.sqrt(Math.max(0, D.rt * D.rt - q * q)) - 0.3 - RQ.v); }   // nur innerhalb der Rohr-Silhouette (sonst reicht der Steg neben dem Rohr bis zur Rohrmitte -> Fransen am Schlitz)
+  const seg = (D.flat || D.ext) ? Math.min(profileSDF(x, zz), Math.max(Math.abs(x) - D.bR, zz, bot)) : profileSDF(x, zz);
+  d = smin(d, Math.max(seg, yc, lowCham(x, ly, zz) + D.lcOff), 1.2);
+  if (D.flat || D.extDz > 0) {                             // Sockel unter dem Schlosskasten (füllt Ring ↔ Kastenboden, Spiel tTongue): flacher Ring bzw. angehobene Bügelbohrung
+    const cy = (P.hYmin + P.hYmax) / 2, hy = (P.hYmax - P.hYmin) / 2, r = P.hRound;
+    let pl = smax(smax(x - D.hFront, -D.hCore - x, r), Math.abs(ly - cy) - hy, r);       // Grundriss wie der Kasten
+    if (P.hChamLow > 0) pl = smax(pl, lowCham(x, ly, zz), Math.min(r, 1.5));
+    const band = D.flat ? Math.max(ringPlanOuter(x, y), -rr2(x - D.ringCX, y, D.rA - D.rtIn, D.rB - D.rtIn, Math.max(0, D.rRc - D.rtIn)))   // nur über dem Ringband (Öffnung bleibt frei)
+                        : Math.abs(q) - 0.85 * D.rt;                     // Rundrohr: etwas schmaler als das Rohr, Schlitz seitlich bleibt frei
+    const rE = 1.2;                                        // Kantenrundung des Sockels
+    let ped = smax(pl, band, rE);
+    ped = smax(ped, zz + P.hBottom + P.tTongue, rE);       // obere Kanten gerundet
+    ped = Math.max(ped, bot);
+    d = smin(d, ped, D.flat ? 2.0 : 0.8);                  // Hohlkehle zum Ring (Rundrohr klein, sonst Keil über dem Schlitz)
+  }
+  if (D.ext && !D.flat && G_ringIn < 1e8) d = smax(d, -G_ringIn, 0.5);   // externes Schloss, Rundrohr: Hohlraum + Schlitz (Schlitz bis 0,5 mm über die Rohrfläche) wieder frei – im Sockel blind, kein Häutchen
   d = Math.max(d, -webMulde(x, y, z));
   // Einsteckseite außerhalb der Segmente: Bohrungsrinne nach vorn offen (sonst dünne Schneide am Rohr)
-  const groove = Math.max(ly - (D.yT0 - P.tTongue), -x, -(zz + P.lBoreD / 2 + P.tBore));
+  let groove = Math.max(ly - (D.yT0 - P.tTongue), -x, -(zz + P.lBoreD / 2 + P.tBore));
+  if (D.ext) groove = Math.min(groove, Math.max((D.yT1 + P.tTongue) - ly, -x, -(zz + P.lBoreD / 2 + P.tBore)));   // Bügel tritt auch auf der anderen Seite aus
   // Schlitz in den Schlosskanal: Hohlraum + Spalt laufen durch die Segmente; mit der Rinne weich vereinigt (keine Grate dazwischen)
-  d = Math.max(d, -(D.slotLock && G_ringRem < 3 ? smin(G_ringRem, groove, 1.0) : groove));
+  const cutG = D.slotLock && G_ringRem < 3 ? smin(G_ringRem, groove, 1.0) : groove;
+  d = (D.flat || D.ext) ? smax(d, -cutG, 0.8) : Math.max(d, -cutG);   // flacher Ring / externes Schloss: Kanten der Bohrungsrinne im Sockel gerundet
   return d;
 }
 /* ---------- Schloss (exakt nach Dummy: Profil vorn, 45°-Übergang, Körper = Profil + Aufmaß, Drehnase) ---------- */
 function keyhole(x, zz, dia, tw, th, tol, r) {
   const c = Math.sqrt(x * x + zz * zz) - (dia / 2 + tol);
+  if (D.ext) return c;                                     // externes Schloss: glatter Zylinder (Bügel)
   const b = rr2(x, zz - th / 2, tw / 2 + tol, th / 2 + tol, r + tol);
   return Math.min(c, b);
 }
@@ -887,10 +1018,9 @@ function cageBody(x, y, z) {
         const col = ((colF % D.nBars) + D.nBars) % D.nBars;
         const solid = (D.lowCols[col] && P.cSolidLow > P.cSolidStart) ? P.cSolidLow : P.cSolidStart;   // untere Spalten: eigener Rand
         const sA = tR + solid;
-        // Anzahl Fenster je Spalte an die verfügbare Länge anpassen (konstant über die Spalte => keine Mini-Löcher)
+        // Fensterzahl je Spalte: einheitlich (D.cells), Spaltenmitte nur noch für angeschnittene Fenster bei Versatz
         const pc = D.phase + (colF + 0.5) * D.sector, ccp = Math.cos(pc), drC = cageR(0.5, ccp, Math.sin(pc)) * ccp, sAc = rimT(pc) + solid;
-        const lenC = (sB + drC * phiAt(sB)) - (sAc + drC * phiAt(sAc)), minCl = Math.max(4, 2 * P.cWinR) + P.cBarW;
-        const cells = Math.min(Math.round(P.cRingsN) + 1, Math.floor(lenC / minCl)), cl = cells > 0 ? (sB - sA) / cells : 0;
+        const cells = D.cells, cl = cells > 0 ? (sB - sA) / cells : 0;   // für alle Spalten gleich (siehe Aufbau) => durchgehende Ringe
         if (!(cl > 0.5)) continue;
         const sh = (col & 1) ? D.stag : 0, jmin = sh > 0 ? -1 : 0;
         const tj = (S - sA) / cl - sh, jA = Math.floor(tj);
@@ -899,8 +1029,23 @@ function cageBody(x, y, z) {
           const j = jl[k]; if (k === 1 && j === jl[0]) break;
           const c0 = sA + (j + sh) * cl, Sc0 = sf(c0), Sc1 = sf(c0 + cl);
           const v = Sp - (Sc0 + Sc1) / 2, hh = (Sc1 - Sc0) / 2 - P.cBarW / 2;
-          if (!(hh > 0.3)) continue;
+          if (!(hh > -6)) continue;
           let w = rr2(f * D.sector * Rloc * D.twC, v, hw, hh, P.cWinR);
+          // Fensterende: wo das Fenster (Innenseite der Biegung) kürzer als die Mindest-Fensterlänge (mind. ~1 mm) würde, endet es mit einer
+          // echten Kante quer zur Spalte. be = Abstand (quer, auf der Oberfläche) zur Stelle hh = hEnd – aus dem Gefälle von hh über psi => echte Distanz, die Kantenrundung
+          // wirkt dort wie an jeder anderen Fensterkante (keine Dellen/Rillen durch halb geschlossene Fenster)
+          const hEnd = Math.max(0.5, (+P.cWinMinL || 0) / 2);
+          if (hh < hEnd + 3.5) {
+            const hhAt = (ps) => {
+              const drq = Rloc * Math.cos(ps), sAq = rimT(ps) + solid, c0q = sAq + (j + sh) * ((sB - sAq) / cells), c1q = c0q + (sB - sAq) / cells;
+              return ((c1q + drq * phiAt(c1q)) - (c0q + drq * phiAt(c0q))) / 2 - P.cBarW / 2;
+            };
+            // an der Wandmitte (Rloc) gerechnet => Fensterende geht gerade (radial) durch die Wand
+            const dps = 0.01, g = Math.abs(hhAt(psi + dps) - hhAt(psi - dps)) / (2 * dps * Math.max(1, Rloc));
+            const be = (hEnd - hhAt(psi)) / Math.max(g, 0.03);
+            if (be > P.cEdgeR + 1) continue;                       // weit hinter dem Fensterende: Fenster ist zu
+            w = smax(w, be, Math.max(0.2, Math.min(P.cWinR, hh, 1.5)));   // Ecken am Fensterende leicht gerundet
+          }
           if (sh > 0) {
             const SA = sf(sA);
             w = smax(w, Math.max(SA - Sp, Sp - SB) + P.cBarW / 2, Math.min(P.cWinR, hw));
@@ -997,7 +1142,8 @@ function ringShadow(x, y, z) {
   const g = P.tTongue;
   ringSection(x, y, z);
   const u = RQ.u, v = RQ.v, R = D.rt + g;
-  let s = (v > 0 ? Math.hypot(u, v) : Math.abs(u)) - R;                   // Rohr + Streifen darunter
+  let s = D.flat ? Math.min(flatProfile(u, v), Math.max(u - D.rtOut, -D.rtIn - u, v - flatTop(u))) - g   // Profil + alles darunter
+    : (v > 0 ? Math.hypot(u, v) : Math.abs(u)) - R;                       // Rohr + Streifen darunter
   const ly = y * D.sy, zz = z - D.zL, yc = Math.max(D.yT0 - ly, ly - D.yT1);
   let k = Math.max(profileSDF(x, Math.max(zz, 0)) - g, yc, lowCham(x, ly, zz) + D.lcOff - g);   // Ring-Segmente (mit Eckfase) + Streifen darunter
   let r = Math.min(s, k);
@@ -1010,7 +1156,7 @@ function skirtSDF(x, y, z) {
   if (x < -D.hBack - 4 || x > D.hFront + 4) return 1e3;
   const fs = footSDF(x, y), T = P.cWall / 2 + D.rimR;
   const band = Math.max(-fs, fs - T);
-  const crown = ringZcMax(x, y, D.rt + T) + D.rt;                    // höchster Rohrscheitel in der Nähe (stetig)
+  const crown = ringZcMax(x, y, Math.max(D.rtIn, D.rtOut) + T) + D.rtUp;                   // höchster Rohrscheitel in der Nähe (stetig)
   const zz = z - D.zL, zb = Math.max(-P.hBottom, crown + P.tTongue + 0.5 - D.zL);   // über dem Rohrscheitel enden (keine spitzen Reste)
   const len = Math.max(1, D.hBack - D.hCore);
   // Unterkante als Hohlkehle (Viertel-Ellipse): läuft hinten tangential im Wulst aus, trifft das Gehäuse senkrecht
@@ -1213,11 +1359,11 @@ function cageBounds() {
 function bounds(part) {
   const b = bbNew();
   if (part === 'ring') {
-    const rt = D.rt, yo = D.rB + rt, xo0 = D.ringCX - D.rA - rt, xo1 = D.ringCX + D.rA + rt;
+    const rt = D.rtOut, yo = D.rB + rt, xo0 = D.ringCX - D.rA - rt, xo1 = D.ringCX + D.rA + rt;
     let zmin = 1e9, zmax = -1e9;
     for (const [x, y] of [[xo0, 0], [xo1, 0], [D.ringCX, yo], [xo0, yo], [xo1, yo], [D.ringCX, 0]]) { const z = ringZc(x, y); zmin = Math.min(zmin, z); zmax = Math.max(zmax, z); }
-    bbAdd(b, xo0, -yo, zmin - rt, 0);
-    bbAdd(b, Math.max(xo1, D.xF), yo, Math.max(zmax + rt, D.zL + D.tH, D.zL + D.kR), 0);
+    bbAdd(b, xo0, -yo, zmin - D.rtDn, 0);
+    bbAdd(b, Math.max(xo1, D.xF), yo, Math.max(zmax + D.rtUp, D.zL + D.tH, D.zL + D.kR), 0);
     bbLockBox(b, -Math.max(D.kR, D.tBack), D.xF, P.hYmin, P.hYmax, D.zL - D.kR, D.zL + D.tH);
   } else if (part === 'cage') {
     const c = D.cageBox; for (let i = 0; i < 6; i++) b[i] = c[i];
@@ -1652,6 +1798,689 @@ onmessage = (e) => {
 };
 
 </script>
+<script id="i18n">
+'use strict';
+/* ================= Sprachmodul (v7.12): Deutsch ist der Quelltext, Englisch über dieses Wörterbuch =================
+   Sprache: ?lang=en|de, sonst die gemerkte Wahl (Umschalter DE | EN oben), sonst die Browsersprache.
+   Der Übersetzer arbeitet auf der Seite: Textknoten und title/placeholder/aria-label (auch SVG) werden beim Einfügen
+   übersetzt, ebenso alert/prompt/confirm. Elemente mit translate="no" (z. B. eigene Namen aus Dateien) bleiben, wie sie sind.
+   Zusammengesetzte Texte werden zerlegt: an " · " und ", ", an „Text: …“, an Klammern und an „Bezeichnung Zahl …“
+   (z. B. „Abstand 9.0“ → „Gap 9.0“) – dafür genügt der Eintrag der Bezeichnung.
+   PFLEGE: Jeder neue oder geänderte deutsche Text der Oberfläche braucht hier einen Eintrag (EN = exakt, EN_PAT = mit Zahlen).
+   Kontrolle: Seite mit ?lang=en&i18n=fehlend öffnen, alles aufklappen/anzeigen – unten rechts erscheint die Liste der
+   noch deutschen Texte (auch in I18N.missing). */
+const I18N = (() => {
+  const q = new URLSearchParams(location.search);
+  const ok = (x) => x === 'de' || x === 'en';
+  let lang = (q.get('lang') || '').toLowerCase(), stored = '';
+  try { stored = localStorage.getItem('cagesmithLang') || ''; } catch (e) { }
+  if (!ok(lang)) lang = ok(stored) ? stored : (/^de\b/i.test(navigator.language || '') ? 'de' : 'en');
+  const en = lang === 'en';
+  document.documentElement.lang = lang;
+
+  const EN = {
+    // ---- Kopf, Auswahl, Export, Leiste, 3D-Werkzeuge ----
+    'CageSmith · Käfig & Ring': 'CageSmith · Cage & Ring',
+    'Parametrisch nach': 'Parametric, based on',
+    'Parametrischer Generator · alle Maße in mm': 'Parametric generator · all dimensions in mm',
+    '· alle Maße in mm': '· all dimensions in mm',
+    '/': '/',
+    'Sprache': 'Language',
+    'Hilfe & Sicherheit': 'Help & safety',
+    'Sicherheitshinweise, Maße nehmen, Passungstest, Druck': 'Safety notes, taking measurements, fit test, printing',
+    'Nutzermaße': 'Measurements',
+    'Nutzermaße…': 'Measurements…',
+    'Nutzermaße anlegen, bearbeiten, als Datei speichern/laden': 'Create and edit measurement sets, save/load them as a file',
+    'Käfig-Variante': 'Cage variant',
+    'Käfig-Varianten': 'Cage variants',
+    'Varianten…': 'Variants…',
+    'Käfig-Varianten anlegen, bearbeiten, als Datei speichern/laden': 'Create and edit cage variants, save/load them as a file',
+    'Standard': 'Default',
+    'Gitter': 'Grid',
+    'Geschwungen': 'Curved',
+    'Flat-cage': 'Flat cage',
+    'Eigene Einstellung': 'Custom',
+    'Aus Nutzermaß-Datei': 'From measurements file',
+    'Aus Varianten-Datei': 'From variants file',
+    'Export': 'Export',
+    'Export-Raster': 'Export grid',
+    '0,40 mm (schnell)': '0.40 mm (fast)',
+    '0,20 mm (fein)': '0.20 mm (fine)',
+    '0,15 mm (sehr fein)': '0.15 mm (very fine)',
+    '0,10 mm (Passungstest)': '0.10 mm (fit test)',
+    'Verringert die Dreiecksanzahl (Dateigröße), ohne die Form über die angegebene Abweichung hinaus zu verändern': 'Reduces the triangle count (file size) without changing the shape by more than the given deviation',
+    'Vereinfachen (max. Abweichung)': 'Simplify (max. deviation)',
+    'aus': 'off',
+    'an': 'on',
+    '0,05 mm (grob)': '0.05 mm (coarse)',
+    'Erzeugt nur den Schlossbereich (Ring- und Hüllenteil) zum schnellen Probedruck der Passung; setzt das Raster auf 0,15 mm. Ring unten eben, Käfig oben eben (kopfüber drucken), Spiel-Werte dort eingraviert.': 'Generates only the lock area (ring and shell part) for a quick test print of the fit; sets the grid to 0.15 mm. Ring flat at the bottom, cage flat at the top (print upside down), clearance values engraved there.',
+    'Erzeugt nur den Schlossbereich (Ring- und Hüllenteil) zum schnellen Probedruck der Passung.': 'Generates only the lock area (ring and shell part) for a quick test print of the fit.',
+    'Passungstest (nur Schlossbereich)': 'Fit test (lock area only)',
+    'Ring (STL)': 'Ring (STL)',
+    'Käfig (STL)': 'Cage (STL)',
+    'Beide (2 Dateien)': 'Both (2 files)',
+    'Schloss-Dummy': 'Lock dummy',
+    'Die Netze sind geschlossen (Surface Nets). Ein feineres Raster bildet Kanten und Spiel genauer ab, erzeugt aber größere Dateien. „Vereinfachen“ fasst flache und schwach gekrümmte Bereiche zu größeren Dreiecken zusammen (Datei bei feinem Raster typ. 5–10× kleiner), die Form weicht dabei höchstens um den gewählten Wert ab.': 'The meshes are closed (surface nets). A finer grid reproduces edges and clearances more accurately but creates larger files. “Simplify” merges flat and gently curved areas into larger triangles (with a fine grid the file is typically 5–10× smaller); the shape deviates by at most the selected value.',
+    'Einstellungen speichern': 'Save settings',
+    'Einstellungen laden': 'Load settings',
+    'Geteilt': 'Split',
+    'Zeichnung': 'Drawing',
+    'Vorschau': 'Preview',
+    'grob 1,0': 'coarse 1.0',
+    'danach': 'then',
+    'bereit': 'ready',
+    'Ring': 'Ring',
+    'Käfig': 'Cage',
+    'Schloss': 'Lock',
+    'Explosion': 'Explode',
+    'Schnitt': 'Section',
+    'Y-Ebene (XZ)': 'Y plane (XZ)',
+    'X-Ebene (YZ)': 'X plane (YZ)',
+    'Z-Ebene (XY)': 'Z plane (XY)',
+    'Lage': 'Position',
+    'Ansicht zurücksetzen': 'Reset view',
+    'SpaceMouse o. ä. über WebHID (Chrome/Edge)': 'SpaceMouse or similar via WebHID (Chrome/Edge)',
+    '🕹 3D-Maus verbinden': '🕹 Connect 3D mouse',
+    'Empfindlichkeit 3D-Maus': '3D mouse sensitivity',
+    '3D-Maus: Richtungen umkehren': '3D mouse: invert directions',
+    'links/rechts': 'left/right',
+    'hoch/runter': 'up/down',
+    'ran/raus (Zoom)': 'in/out (zoom)',
+    'drehen': 'rotate',
+    'kippen': 'tilt',
+    'Linke Maus: drehen · rechte Maus: verschieben · Rad: zoomen · 3D-Maus: einmal „3D-Maus verbinden“ klicken (Chrome/Edge), dann drehen/kippen/schieben, Taste 1 = Ansicht zurück': 'Left mouse: rotate · right mouse: pan · wheel: zoom · 3D mouse: click “Connect 3D mouse” once (Chrome/Edge), then rotate/tilt/push, button 1 = reset view',
+    'Ziehen: Aufteilung 3D / Zeichnung ändern · Doppelklick: Mitte': 'Drag: change the 3D / drawing split · double-click: centre',
+    '3D-Maus verbunden – Kappe bewegen; kommt keine Reaktion, ggf. den 3DxWare-Treiber beenden': '3D mouse connected – move the cap; if nothing happens, try closing the 3DxWare driver',
+    'Eingaben kommen an': 'input received',
+    'Gerät gewählt, aber keine 3D-Schnittstelle gefunden': 'device selected, but no 3D interface found',
+    'nur Chrome/Edge': 'Chrome/Edge only',
+    'verbunden': 'connected',
+    'Gravur': 'Engraving',
+    'Käfig oben': 'cage top',
+    'Ring unten': 'ring bottom',
+    'Käfig: kein Platz für Gravur': 'cage: no room for engraving',
+    'Ring: kein Platz für Gravur': 'ring: no room for engraving',
+    'Raster': 'Grid',
+    'Fehler im Worker': 'Error in worker',
+    // ---- Dialoge, Speichern/Laden ----
+    'Abbrechen': 'Cancel',
+    'OK': 'OK',
+    'Speichern unter…': 'Save as…',
+    'Speicherort wählen für': 'Choose where to save',
+    'Dateiname (der Ordner richtet sich nach der Browser-Einstellung für Downloads):': 'File name (the folder follows the browser’s download setting):',
+    'Speichern fehlgeschlagen': 'Saving failed',
+    'Datei konnte nicht gelesen werden': 'File could not be read',
+    'Datei nicht lesbar': 'File not readable',
+    'keine Nutzermaß-Datei': 'not a measurements file',
+    'keine Varianten-Datei': 'not a variants file',
+    'STL-Datei': 'STL file',
+    'JSON-Datei': 'JSON file',
+    // ---- Editor Nutzermaße / Varianten ----
+    'Varianten-Editor': 'Variant editor',
+    'Käfig-Varianten-Editor': 'Cage variant editor',
+    'Nutzermaße-Editor': 'Measurements editor',
+    '● ungespeicherte Änderungen': '● unsaved changes',
+    'Varianten-Datei laden…': 'Load variants file…',
+    'Varianten-Datei speichern…': 'Save variants file…',
+    'Nutzermaß-Datei laden…': 'Load measurements file…',
+    'Nutzermaß-Datei speichern…': 'Save measurements file…',
+    'Schließen': 'Close',
+    'Die Datei ist nicht gespeichert – geladene/geänderte Einträge gehen beim Neuladen der Seite verloren.': 'The file is not saved – loaded/changed entries are lost when the page is reloaded.',
+    'Speichern und schließen': 'Save and close',
+    'Ohne Speichern schließen': 'Close without saving',
+    'Neu aus aktuellen Einstellungen': 'New from current settings',
+    'Duplizieren': 'Duplicate',
+    'Als Kopie bearbeiten': 'Edit as a copy',
+    'nach oben': 'move up',
+    'nach unten': 'move down',
+    'Löschen': 'Delete',
+    'Name': 'Name',
+    'Anwenden': 'Apply',
+    'Ab Werk (fest in der HTML) – nur lesbar. „Als Kopie bearbeiten“ legt einen eigenen Eintrag an.': 'Built in (fixed in the HTML) – read only. “Edit as a copy” creates your own entry.',
+    'Werte aus aktuellen Einstellungen übernehmen': 'Take values from current settings',
+    'Standard-Haken': 'Default ticks',
+    'Standard-Haken (A, C, D, E, Grundeinst.)': 'Default ticks (A, C, D, E, base settings)',
+    'Standard-Haken (alle aus B)': 'Default ticks (all of B)',
+    'Alle Haken aus': 'Clear all ticks',
+    '(ab Werk)': '(built in)',
+    'Regler': 'Setting',
+    'Nutzermaß': 'Measurements',
+    'Variante': 'Variant',
+    'Aktuell': 'Current',
+    'wird beim Wählen des Nutzermaßes gesetzt': 'is set when the measurement set is selected',
+    'gehört zum Nutzermaß': 'belongs to measurements',
+    'wird beim Wählen der Variante übernommen': 'is applied when the variant is selected',
+    'setzt die Variante': 'set by variant',
+    'darf ein Nutzermaß überschreiben': 'may override a measurement',
+    'überschreibt Nutzermaß': 'overrides measurements',
+    'gehört zum aktiven Nutzermaß': 'belongs to the active measurement set',
+    'Grundeinstellungen überschrieben': 'Base settings overridden',
+    'aus Grundeinstellung': 'from base setting',
+    'aktuellen Wert in die Variante übernehmen (nur diese Zeile)': 'take the current value into the variant (this row only)',
+    'Neues Nutzermaß': 'New measurement set',
+    'Neue Variante': 'New variant',
+    'Kopie': 'copy',
+    'Haken „gehört zum Nutzermaß“ = dieser Regler wird beim Wählen des Nutzermaßes gesetzt und von Käfig-Varianten nicht verändert (außer eine Variante überschreibt ihn ausdrücklich). Zeilen mit anderem Wert als aktuell sind markiert; ⟵ = aus Grundeinstellung, ✎ = überschrieben.': 'Tick “belongs to measurements” = this setting is set when the measurement set is selected and is not changed by cage variants (unless a variant explicitly overrides it). Rows whose value differs from the current one are highlighted; ⟵ = from base setting, ✎ = overridden.',
+    'Nur Käfig-Einstellungen. „setzt die Variante“ = wird beim Wählen übernommen – gehört der Regler zum aktiven Nutzermaß, aber nur mit Haken „überschreibt Nutzermaß“ (z. B. Innenlänge beim flachen Käfig). Zeilen mit anderem Wert als aktuell sind markiert.': 'Cage settings only. “set by variant” = applied when selected – if the setting belongs to the active measurement set, only with the tick “overrides measurements” (e.g. inner length for the flat cage). Rows whose value differs from the current one are highlighted.',
+    'Werte in der Spalte „Nutzermaß“ direkt ändern; ⇐ übernimmt nur den aktuellen Wert dieser Zeile. Regler im Hauptfenster ändern den gespeicherten Eintrag nicht (erst „Werte übernehmen“ bzw. ⇐).': 'Edit values directly in the “Measurements” column; ⇐ takes only the current value of that row. Settings in the main window do not change the stored entry (only “Take values” or ⇐ do).',
+    'Werte in der Spalte „Variante“ direkt ändern; ⇐ übernimmt nur den aktuellen Wert dieser Zeile. Regler im Hauptfenster ändern den gespeicherten Eintrag nicht (erst „Werte übernehmen“ bzw. ⇐).': 'Edit values directly in the “Variant” column; ⇐ takes only the current value of that row. Settings in the main window do not change the stored entry (only “Take values” or ⇐ do).',
+    'Käfig-Variante überschreibt Nutzermaß': 'Cage variant overrides measurements',
+    // ---- Überschreibungs-Hinweis ----
+    'Maß': 'Setting',
+    'Soll': 'Target',
+    'Ist': 'Actual',
+    'Klick auf eine Zeile öffnet die Einstellung': 'Click a row to open the setting',
+    // ---- Gruppen, Untergruppen ----
+    'Grundeinstellungen': 'Base settings',
+    'Grundeinstellungen überschreiben': 'Override base settings',
+    'A · Ring': 'A · Ring',
+    'B · Käfig': 'B · Cage',
+    'C · Schloss (Dummy)': 'C · Lock (dummy)',
+    'D · Schlosskasten & Hülle': 'D · Lock housing & shell',
+    'E · Toleranzen (Spiel)': 'E · Tolerances (clearance)',
+    'Grundform': 'Basic shape',
+    'Eichel-Ausformung': 'Glans bulge',
+    'Ansatz am Ring': 'Attachment to the ring',
+    'Fenster & Streben': 'Windows & bars',
+    'Spitze & Kuppe': 'Tip & dome',
+    'Trichter (an der Spitzenöffnung)': 'Funnel (at the tip opening)',
+    'Bolzen & Nase': 'Bolt & tab',
+    'Drehnasen-Zone & Nocken': 'Rotating-tab zone & cam',
+    'Profil (Tropfen)': 'Profile (teardrop)',
+    'Segmente': 'Segments',
+    'Hülle': 'Shell',
+    'Übergang zum Käfig': 'Transition to the cage',
+    'Querschnitt': 'Cross-section',
+    'Rücken': 'Spine',
+    'Neigung': 'Tilt',
+    'Geschlossener Rand': 'Closed rim',
+    // ---- Regler (Bezeichnung, Hinweis) ----
+    'Innenlänge': 'Inner length',
+    'Randwulst-Mitte → Spitze innen, längs der Mittellinie': 'rim bead centre → inside of tip, along the centre line',
+    'Innendurchmesser (Käfig)': 'Inner diameter (cage)',
+    'steuert Höhe und Breite innen am Ring und an der Spitze': 'controls inner height and width at the ring and at the tip',
+    'A-Ring-Durchmesser': 'Ring diameter',
+    'innen; steuert Innenbreite, Innenlänge und Eckenradius des Rings (rund)': 'inner; controls inner width, inner length and corner radius of the ring (round)',
+    'Innenbreite (Y)': 'Inner width (Y)',
+    'Innenlänge (X)': 'Inner length (X)',
+    'Eckenradius innen': 'Inner corner radius',
+    'Flaches Ringprofil': 'Flat ring profile',
+    'Ring-Profil Höhe': 'Ring profile height',
+    'mm in Käfigrichtung': 'mm towards the cage',
+    'Ring-Profil Breite': 'Ring profile width',
+    'mm von innen nach außen': 'mm from inside to outside',
+    'Ring-Profil Radius': 'Ring profile radius',
+    'Kantenradius; ≥ halbe Höhe ⇒ voll gerundet': 'edge radius; ≥ half the height ⇒ fully rounded',
+    'Ring-Profil Wölbung': 'Ring profile curvature',
+    'mm Mitte ↔ Kanten; + = Mitte nach oben, − = nach unten': 'mm centre ↔ edges; + = centre upwards, − = downwards',
+    'Ring-Profil Drehung': 'Ring profile rotation',
+    '° + = Außenkante nach oben': '° + = outer edge upwards',
+    'Ring mit flachem, abgerundetem Profil statt Rundrohr. Der Ring ist dann massiv; Rohr-Ø, Wandstärke und Schlitz entfallen. Das Innenmaß bleibt die lichte Öffnung.': 'Ring with a flat, rounded profile instead of a round tube. The ring is then solid; tube Ø, wall thickness and slot no longer apply. The inner size remains the clear opening.',
+    'Dicke des Profils in Käfigrichtung (senkrecht zur Ringebene).': 'Thickness of the profile towards the cage (perpendicular to the ring plane).',
+    'Breite des Profils von der Innenkante bis zur Außenkante.': 'Width of the profile from the inner edge to the outer edge.',
+    'Radius der vier Profilkanten. Ab halber Höhe sind Ober- und Unterseite voll gerundet.': 'Radius of the four profile edges. From half the height on, top and bottom are fully rounded.',
+    'Wölbt das ganze Profil: + = Mitte nach oben (Kanten zum Körper), − = Mitte nach unten. Wert = Höhenunterschied zwischen Mitte und Kanten.': 'Curves the whole profile: + = centre upwards (edges towards the body), − = centre downwards. Value = height difference between centre and edges.',
+    'Dreht das Profil um seine Mitte: + = Außenkante nach oben (Käfigseite), − = nach unten.': 'Rotates the profile about its centre: + = outer edge upwards (cage side), − = downwards.',
+    'Käfigseite': 'cage side',
+    'Ring-Profil': 'Ring profile',
+    'Rohr-Ø außen': 'Tube Ø outside',
+    'Wandstärke Ring': 'Ring wall thickness',
+    '≥ halber Rohr-Ø ⇒ massiv': '≥ half tube Ø ⇒ solid',
+    'Wölbung quer (Seiten)': 'Transverse curve (sides)',
+    'mm Seiten über vorn/hinten; − = nach unten': 'mm sides above front/back; − = downwards',
+    'Wölbung längs (vorn/hinten)': 'Longitudinal curve (front/back)',
+    'mm vorn/hinten über Seiten; − = nach unten': 'mm front/back above sides; − = downwards',
+    'Außenschlitz (C-Profil)': 'Outer slot (C-profile)',
+    'Schlitzbreite': 'Slot width',
+    'Schlitz-Drehung': 'Slot rotation',
+    '° 0 = nach außen, + = nach oben': '° 0 = outwards, + = upwards',
+    'Schlitz- & Hohlraumlänge': 'Slot & cavity length',
+    '% der möglichen Länge, mittig hinten; 0 = Ring massiv': '% of the possible length, centred at the back; 0 = solid ring',
+    'Weiter in den Schlosskanal': 'Further into the lock channel',
+    'mm über die Grenze vor dem Schloss hinaus (nur bei 100 %); 0 = endet vor dem Schloss': 'mm beyond the limit in front of the lock (only at 100 %); 0 = ends in front of the lock',
+    'Innen am Ring – Höhe': 'Inside at the ring – height',
+    'in Biegeebene': 'in the bending plane',
+    'Innen am Ring – Breite (Y)': 'Inside at the ring – width (Y)',
+    'Innen an der Spitze – Höhe': 'Inside at the tip – height',
+    'Innen an der Spitze – Breite (Y)': 'Inside at the tip – width (Y)',
+    'Biegewinkel': 'Bend angle',
+    '° − = andere Richtung': '° − = other direction',
+    'Biegungsverlauf': 'Bend distribution',
+    '% − = mehr am Ring, + = mehr zur Spitze': '% − = more at the ring, + = more towards the tip',
+    'Neigung am Ring': 'Tilt at the ring',
+    '° nach hinten': '° backwards',
+    'Wandstärke': 'Wall thickness',
+    'Ausformung': 'Bulge',
+    'Ausformung Breite (Y)': 'Bulge width (Y)',
+    'mm zusätzlich zur Spitzenbreite': 'mm in addition to the tip width',
+    'Ausformung Höhe': 'Bulge height',
+    'mm zusätzlich zur Spitzenhöhe (Biegeebene)': 'mm in addition to the tip height (bending plane)',
+    'Ausformung Tiefe': 'Bulge depth',
+    'mm vor der Kuppe, auf denen die Ausformung anwächst': 'mm before the dome over which the bulge grows',
+    'Abstand Ring → Randwulst': 'Gap ring → rim bead',
+    'senkrecht, folgt der Ringkontur': 'vertical, follows the ring contour',
+    'Versatz Käfig längs (X)': 'Cage offset lengthwise (X)',
+    '+ = Richtung Schloss': '+ = towards the lock',
+    'Randwulst-Ø': 'Rim bead Ø',
+    '0 = ohne': '0 = none',
+    'Längsstreben': 'Longitudinal bars',
+    'Anzahl (gerade bei Versatz)': 'count (even with offset)',
+    'Strebenbreite': 'Bar width',
+    'Querringe': 'Cross rings',
+    'Anzahl': 'count',
+    'Fensterversatz': 'Window offset',
+    '% einer Fensterlänge': '% of a window length',
+    'Fensterneigung': 'Window slant',
+    '° schräge Fenster, links/rechts spiegelbildlich; 0 = gerade': '° slanted windows, left/right mirrored; 0 = straight',
+    'Rücken oben (Breite)': 'Top spine (width)',
+    'geschlossener Steg oben längs; 0 = aus': 'closed strip along the top; 0 = off',
+    'Strebendrehung': 'Bar rotation',
+    'Fensterrundung': 'Window rounding',
+    'Strebenkanten-Rundung': 'Bar edge rounding',
+    'Untere Fensterspalten': 'Lower window columns',
+    'mit eigenem Rand': 'with their own rim',
+    'Geschlossener Rand unten': 'Closed rim at the bottom',
+    'für die unteren Spalten': 'for the lower columns',
+    'Geschlossene Kappe': 'Closed cap',
+    'mm vor der Öffnung; 0 = Fenster bis vorn': 'mm before the opening; 0 = windows up to the front',
+    'Kappendicke': 'Cap thickness',
+    'gilt auch für die Wand unter der Druck-Auflage': 'also applies to the wall under the print pad',
+    'Kuppenform': 'Dome shape',
+    'Kuppenlänge / Radius; unter 0,3 = flacher Deckel mit runder Kante': 'dome length / radius; below 0.3 = flat lid with a rounded edge',
+    'Spitzenöffnung Ø': 'Tip opening Ø',
+    '0 = geschlossen': '0 = closed',
+    'Druck-Auflage an der Spitze Ø': 'Print pad at the tip Ø',
+    'ebene Fläche zum Drucken auf der Spitze; 0 = rund': 'flat surface for printing on the tip; 0 = round',
+    'Winkel der Auflage': 'Print pad angle',
+    'kippt die Auflagefläche in der Seitenansicht; + = nach unten (Ringseite), − = nach oben': 'tilts the pad in the side view; + = downwards (ring side), − = upwards',
+    'Trichter innen': 'Inner funnel',
+    'Rohrlänge': 'Tube length',
+    'Konus-Halbwinkel': 'Cone half-angle',
+    'Konuslänge': 'Cone length',
+    'Bolzen-Ø': 'Bolt Ø',
+    'Externes Schloss (Bügel durchgehend)': 'External padlock (shackle through)',
+    'Bügel-Ø': 'Shackle Ø',
+    'Empfohlene Werte für das externe Schloss laden?': 'Load recommended values for the external padlock?',
+    'Bohrung über dem Ring (Höhe folgt dem Ring), niedrigerer und schmalerer Kasten, damit der Schlosskörper frei hängt.': 'Bore above the ring (height follows the ring), lower and narrower box so the lock body hangs freely.',
+    'Bohrung höher': 'Raise bore',
+    'mm; hebt Bohrung + Kasten an (Platz für den Schlosskörper), darunter Sockel': 'mm; raises bore + box (room for the lock body), base below',
+    'Die Bügelbohrung liegt automatisch 0,6 mm über dem Ring (Rohr oder flaches Profil). Dieser Wert hebt sie samt Schlosskasten zusätzlich an, damit der Schlosskörper nicht am Ring anstößt. Der Raum darunter wird auf der Ringseite mit einem Sockel gefüllt.': 'The shackle bore sits automatically 0.6 mm above the ring (tube or flat profile). This value raises it together with the lock box further so the lock body clears the ring. The space below is filled with a base on the ring side.',
+    'Bohrung = Ø + Spiel, läuft quer durch den Kasten': 'bore = Ø + clearance, runs straight through the box',
+    'Statt des innenliegenden Einsteckschlosses eine glatte, durchgehende Bohrung quer durch den Schlosskasten – für den Bügel eines externen Vorhängeschlosses.': 'Instead of the internal insert lock, a plain bore straight through the lock box – for the shackle of an external padlock.',
+    'Durchmesser des Schlossbügels. Die Bohrung wird um das Bolzenspiel größer.': 'Shackle diameter. The bore is larger by the bolt clearance.',
+    'Mindest-Fensterlänge': 'Minimum window length',
+    'Fenster enden, wo sie kürzer würden': 'windows end where they would get shorter',
+    'Nasenbreite': 'Tab width',
+    'Nasenhöhe': 'Tab height',
+    'gesamt: Bolzen unten → Nase oben': 'total: bottom of bolt → top of tab',
+    'Nasen-Eckenradius': 'Tab corner radius',
+    'Länge der Drehnasen-Zone': 'Length of the rotating-tab zone',
+    'vom Bolzenende gemessen': 'measured from the bolt end',
+    'Nasenbreite in der Zone': 'Tab width in the zone',
+    'Nasenhöhe in der Zone': 'Tab height in the zone',
+    'Nocken-Länge': 'Cam length',
+    'am Bolzenende, schwenkt beim Abschließen aus; 0 = ohne': 'at the bolt end, swings out when locking; 0 = none',
+    'Nocken-Drehwinkel': 'Cam rotation angle',
+    '° Richtung folgt der Einsteckseite': '° direction follows the insertion side',
+    'Einsteckseite': 'Insertion side',
+    'von −Y': 'from −Y',
+    'von +Y': 'from +Y',
+    'Einstecktiefe ab Mitte': 'Insertion depth from centre',
+    'Lage des Bolzenendes, gemessen von der Kastenmitte; + = über die Mitte hinaus': 'position of the bolt end, measured from the housing centre; + = beyond the centre',
+    'Achshöhe über Ring vorn': 'Axis height above front of ring',
+    'Wand um Bolzen und Nase': 'Wall around bolt and tab',
+    'unten um die Bohrung und über der Nase': 'below around the bore and above the tab',
+    'Flankenwinkel': 'Flank angle',
+    '° gegen die Senkrechte': '° from vertical',
+    'Eckradius oben': 'Top corner radius',
+    'Käfig-Mittelsegment (Y)': 'Cage centre segment (Y)',
+    'Hülle Länge (Y)': 'Shell length (Y)',
+    'symmetrisch zur Mitte': 'symmetrical to the centre',
+    'Hülle Endwände (Y)': 'Shell end walls (Y)',
+    'Hülle Wandstärke': 'Shell wall thickness',
+    'Hülle Oberkante über Achse (min)': 'Shell top above axis (min)',
+    'Gehäuse unter der Achse': 'Housing below the axis',
+    'Kantenradius Gehäuse': 'Housing edge radius',
+    'Fase oben (folgt Kontur)': 'Top chamfer (follows contour)',
+    'Fase vorn an den Ecken (Breite Y)': 'Front corner chamfer (width Y)',
+    'vordere Ecken in der Draufsicht schräg weg; 0 = aus': 'front corners cut at an angle in the top view; 0 = off',
+    'Winkel der Eckfase': 'Corner chamfer angle',
+    '° gegen die Frontfläche': '° from the front face',
+    'Schürze unter dem Randwulst': 'Apron under the rim bead',
+    'Schürze hinter der Achse (X)': 'Apron behind the axis (X)',
+    'Verstärkung unter dem Randwulst, läuft als Hohlkehle aus': 'reinforcement under the rim bead, ends in a fillet',
+    'Übergang Käfig/Gehäuse': 'Cage/housing transition',
+    'Schlossbohrung (radial)': 'Lock bore (radial)',
+    'Nocken-Freimachung': 'Cam relief',
+    'Spiel Ring ↔ Käfig am Schlosskasten': 'Clearance ring ↔ cage at the lock housing',
+    'Ring-Segmente ↔ Hülle und Mittelsegment ↔ Rinne': 'ring segments ↔ shell and centre segment ↔ groove',
+    // ---- Skizzen-Beschriftungen ----
+    'Spitze': 'tip',
+    'hinten': 'back',
+    'außen': 'outside',
+    'Seite': 'side',
+    'vorn (Schloss)': 'front (lock)',
+    'vorn (Front)': 'front',
+    '+ = Seiten höher': '+ = sides higher',
+    '+ = vorn/hinten höher': '+ = front/back higher',
+    'Ausschnitt (C-Profil)': 'Cutaway (C-profile)',
+    'bis in den Schlosskanal': 'into the lock channel',
+    'Schnitt quer zum Käfig': 'Section across the cage',
+    'Breite (Y)': 'width (Y)',
+    '− mehr am Ring': '− more at the ring',
+    '+ mehr zur Spitze': '+ more towards the tip',
+    'Querschnitt Käfig': 'Cage cross-section',
+    '+ Breite (quer, in die Bildebene)': '+ width (across, into the image plane)',
+    '+ Höhe': '+ height',
+    'Tiefe': 'depth',
+    'Längsschnitt Spitze': 'Longitudinal section of tip',
+    'flacher (klein)': 'flatter (small)',
+    'spitzer (groß)': 'pointier (large)',
+    '+ = Auflage nach unten': '+ = pad downwards',
+    'Querschnitt Schloss': 'Lock cross-section',
+    'Bolzenende': 'bolt end',
+    'Schnitt Zone': 'Section of zone',
+    'Nase': 'tab',
+    'Zone': 'zone',
+    'einstecken': 'insert',
+    'Mitte': 'centre',
+    'Querschnitt Schlosskasten': 'Lock housing cross-section',
+    'Draufsicht': 'Top view',
+    'Winkel': 'angle',
+    'unten': 'bottom',
+    // ---- Tooltip-Erklärungen ----
+    'Innenlänge: von der Mitte des Randwulsts längs der gebogenen Mittellinie bis zur Innenseite der Spitze (dort, wo die Öffnung beginnt). Die Achslänge des Rohrs wird daraus berechnet – Kuppenform, Kappe, Auflage, Neigung und Eichel-Ausformung ändern dann nur die Achse, nicht das Innenmaß. Bei Neigung gibt es eine Mindestlänge (der Randwulst liegt schräg); sie wird als Hinweis gemeldet.': 'Inner length: from the centre of the rim bead along the curved centre line to the inside of the tip (where the opening starts). The axis length of the tube is calculated from it – dome shape, cap, print pad, tilt and glans bulge then only change the axis, not the inner dimension. With tilt there is a minimum length (the rim bead lies at an angle); it is reported as a note.',
+    'Grundeinstellung: Innendurchmesser des Käfigs. Gilt für Höhe und Breite innen am Ring und an der Spitze (zylindrischer Käfig). Diese vier Maße sind in „B · Käfig“ grau; mit „Grundeinstellungen überschreiben“ lassen sie sich einzeln ändern (z. B. Verjüngung zur Spitze, ovaler Querschnitt).': 'Base setting: inner diameter of the cage. Applies to inner height and width at the ring and at the tip (cylindrical cage). These four dimensions are greyed out in “B · Cage”; with “Override base settings” they can be changed individually (e.g. taper towards the tip, oval cross-section).',
+    'Grundeinstellung: Innendurchmesser des A-Rings. Ergibt einen runden Ring – Innenbreite = Innenlänge = Ø, Eckenradius = Ø/2. Diese drei Maße sind in „A · Ring“ grau; mit „Grundeinstellungen überschreiben“ lassen sie sich einzeln anders einstellen (z. B. ovaler Ring).': 'Base setting: inner diameter of the base ring. Gives a round ring – inner width = inner length = Ø, corner radius = Ø/2. These three dimensions are greyed out in “A · Ring”; with “Override base settings” they can be set individually (e.g. oval ring).',
+    'Lichte Weite des Rings quer (Y), innen gemessen.': 'Clear width of the ring across (Y), measured inside.',
+    'Lichte Länge des Rings (X, von hinten zum Schloss), innen gemessen.': 'Clear length of the ring (X, from the back to the lock), measured inside.',
+    'Radius der vier Innenecken. Groß = eher oval, klein = eckig.': 'Radius of the four inner corners. Large = more oval, small = more square.',
+    'Außendurchmesser des Ringrohrs.': 'Outer diameter of the ring tube.',
+    'Wandstärke des Rohrs. Ab halbem Rohr-Ø ist der Ring massiv.': 'Wall thickness of the tube. From half the tube Ø the ring is solid.',
+    'Wölbung quer: Seiten höher (+) oder tiefer (−) als vorn und hinten. Passt den Ring an die Körperform an.': 'Transverse curve: sides higher (+) or lower (−) than front and back. Adapts the ring to the body shape.',
+    'Wölbung längs: vorn/hinten höher (+) oder tiefer (−) als die Seiten.': 'Longitudinal curve: front/back higher (+) or lower (−) than the sides.',
+    'Rohr als C-Profil mit Schlitz (leichter, flexibler) statt geschlossen.': 'Tube as a C-profile with a slot (lighter, more flexible) instead of closed.',
+    'Breite des Schlitzes im C-Profil.': 'Width of the slot in the C-profile.',
+    'Dreht den Schlitz im Rohrquerschnitt: 0° = genau nach außen, + = nach oben.': 'Rotates the slot in the tube cross-section: 0° = straight outwards, + = upwards.',
+    'Länge von Schlitz UND Hohlraum, mittig von hinten gemessen. 100 % = bis kurz vor das Schloss, 0 % = Ring komplett massiv. Außerhalb davon ist das Rohr voll.': 'Length of the slot AND the cavity, measured from the centre of the back. 100 % = up to just before the lock, 0 % = completely solid ring. Outside this range the tube is solid.',
+    'Nur bei 100 %: Schlitz und Hohlraum laufen um diese Länge (mm, längs des Rohrs) über die Grenze vor dem Schloss hinaus – durch die Ring-Segmente bis in den Schlosskanal hinein. 0 = endet wie bisher vor dem Schloss. Die passende Länge ist experimentell; der Hohlraum öffnet sich zur Schlossbohrung, die Wand dazwischen entfällt.': 'Only at 100 %: slot and cavity continue by this length (mm, along the tube) beyond the limit in front of the lock – through the ring segments into the lock channel. 0 = ends in front of the lock as before. The right length is a matter of trial; the cavity opens into the lock bore and the wall in between is removed.',
+    'Innenmaß des Käfigs am Ring, in der Biegeebene (Höhe).': 'Inner dimension of the cage at the ring, in the bending plane (height).',
+    'Innenmaß des Käfigs am Ring, quer (Y).': 'Inner dimension of the cage at the ring, across (Y).',
+    'Innenmaß an der Spitze, in der Biegeebene. Kleiner als am Ring = Käfig wird konisch.': 'Inner dimension at the tip, in the bending plane. Smaller than at the ring = the cage becomes conical.',
+    'Innenmaß an der Spitze, quer (Y).': 'Inner dimension at the tip, across (Y).',
+    'Gesamtwinkel, um den sich der Käfig nach unten biegt. Negativ = andere Richtung.': 'Total angle by which the cage bends downwards. Negative = other direction.',
+    'Verteilung der Biegung: − = stärker am Ring, + = stärker zur Spitze, 0 = gleichmäßig.': 'Distribution of the bend: − = more at the ring, + = more towards the tip, 0 = even.',
+    'Neigung des Käfigs am Ring gegenüber der Senkrechten (nach hinten).': 'Tilt of the cage at the ring relative to vertical (backwards).',
+    'Wandstärke der Streben (radial).': 'Wall thickness of the bars (radial).',
+    'Formt den vorderen Käfigbereich (Eichel) nach außen aus: der Querschnitt wächst auf den letzten mm vor der Kuppe weich an, die Kuppe übernimmt das größere Maß. Regler erscheinen erst mit dem Haken.': 'Bulges the front part of the cage (glans) outwards: the cross-section grows smoothly over the last mm before the dome, and the dome takes on the larger size. The settings appear once the box is ticked.',
+    'Zusätzliche Innenbreite (quer, Y) der Ausformung gegenüber „Innen an der Spitze – Breite“.': 'Additional inner width (across, Y) of the bulge compared with “Inside at the tip – width”.',
+    'Zusätzliche Innenhöhe (in der Biegeebene) der Ausformung gegenüber „Innen an der Spitze – Höhe“, oben und unten je zur Hälfte.': 'Additional inner height (in the bending plane) of the bulge compared with “Inside at the tip – height”, half at the top and half at the bottom.',
+    'Länge des Übergangs vor der Kuppe: klein = kurze, deutliche Wölbung, groß = sanft über einen langen Bereich.': 'Length of the transition before the dome: small = short, distinct bulge, large = gentle over a long section.',
+    'Abstand zwischen Ringoberkante und Randwulst des Käfigs. Folgt der Ringkontur.': 'Gap between the top of the ring and the rim bead of the cage. Follows the ring contour.',
+    'Verschiebt den Käfig auf dem Ring nach vorn (+, Richtung Schloss) oder hinten.': 'Moves the cage on the ring forwards (+, towards the lock) or backwards.',
+    'Durchmesser des Randwulsts am Käfigrand. 0 = ohne Wulst.': 'Diameter of the rim bead at the cage edge. 0 = no bead.',
+    'Fenster und Streben ein/aus. Aus = geschlossener Käfig ohne Fenster; alle Fenster-Regler werden ausgeblendet, ihre Werte bleiben erhalten.': 'Windows and bars on/off. Off = closed cage without windows; all window settings are hidden, their values are kept.',
+    'Anzahl der Längsstreben rundum.': 'Number of longitudinal bars all round.',
+    'Breite der Streben zwischen den Fenstern.': 'Width of the bars between the windows.',
+    'Anzahl der Querstreben (Ringe) zwischen den Fenstern.': 'Number of cross bars (rings) between the windows.',
+    'Versatz jeder zweiten Fensterspalte, in % einer Fensterlänge.': 'Offset of every second window column, in % of a window length.',
+    'Stellt die Fenster schräg (Winkel gegen die Längsrichtung). Links und rechts spiegelbildlich, oben läuft ein Rücken, unten ein schmaler Kiel durch. Gut mit wenigen Längsstreben (6–8) und 0–1 Querringen für lange Schrägschlitze.': 'Slants the windows (angle from the lengthwise direction). Left and right mirrored, with a spine along the top and a narrow keel along the bottom. Works well with few longitudinal bars (6–8) and 0–1 cross rings for long slanted slots.',
+    'Geschlossener Längssteg oben auf dem Käfig (Breite in mm), vom Rand bis zur Kappe. 0 = aus; bei Fensterneigung mindestens eine Strebenbreite.': 'Closed strip along the top of the cage (width in mm), from the rim to the cap. 0 = off; with slanted windows at least one bar width.',
+    'Dreht das Strebenmuster um die Käfigachse.': 'Rotates the bar pattern around the cage axis.',
+    'Eckenradius der Fenster.': 'Corner radius of the windows.',
+    'Rundung der Fensterkanten (Kanten der Streben).': 'Rounding of the window edges (edges of the bars).',
+    'Geschlossener Rand am Ring, bevor die Fenster beginnen.': 'Closed rim at the ring before the windows start.',
+    'Anzahl der unteren Fensterspalten, die einen eigenen (größeren) geschlossenen Rand bekommen.': 'Number of lower window columns that get their own (larger) closed rim.',
+    'Geschlossener Rand für die unteren Fensterspalten.': 'Closed rim for the lower window columns.',
+    'Geschlossene Kappe vor der Öffnung. 0 = Fenster bis ganz vorn.': 'Closed cap before the opening. 0 = windows all the way to the front.',
+    'Wandstärke der Kuppe an der Spitze. Gilt auch für die Platte unter der ebenen Druck-Auflage.': 'Wall thickness of the dome at the tip. Also applies to the plate under the flat print pad.',
+    'Form der Kuppe an der Spitze: Kuppenlänge L geteilt durch den Radius R. Klein (z. B. 0,4) = flache Kuppe, 1 = Halbkugel, groß (bis 2) = spitz zulaufend. Unter 0,3 wird die Spitze ein ebener Deckel mit runder Kante (Kantenradius = L, mindestens halbe Kappendicke + 0,8 mm); die Druck-Auflage entfällt dann, weil der Deckel schon eben ist.': 'Shape of the dome at the tip: dome length L divided by the radius R. Small (e.g. 0.4) = flat dome, 1 = hemisphere, large (up to 2) = pointed. Below 0.3 the tip becomes a flat lid with a rounded edge (edge radius = L, at least half the cap thickness + 0.8 mm); the print pad is then omitted because the lid is already flat.',
+    'Durchmesser der Öffnung an der Spitze. 0 = geschlossen.': 'Diameter of the opening at the tip. 0 = closed.',
+    'Ebene Auflagefläche an der Spitze, damit der Käfig stehend auf der Spitze gedruckt werden kann. Ø der Fläche; 0 = runde Kuppe.': 'Flat pad at the tip so that the cage can be printed standing on its tip. Ø of the surface; 0 = round dome.',
+    'Kippt die ebene Auflage in der Seitenansicht gegenüber der Spitzenachse (±25°). So lässt sich einstellen, wie schräg der Käfig beim Druck auf der Spitze steht. + = Fläche zeigt mehr nach unten (Ringseite), − = mehr nach oben. Der Ø gilt bei Kippung näherungsweise.': 'Tilts the flat pad in the side view relative to the tip axis (±25°). This sets how slanted the cage stands on its tip while printing. + = surface faces more downwards (ring side), − = more upwards. When tilted, the Ø is approximate.',
+    'Trichter innen an der Spitzenöffnung ein/aus. Aus = sonst keinerlei Änderung.': 'Inner funnel at the tip opening on/off. Off = no other change.',
+    'Länge des geraden Rohrstücks hinter der Öffnung.': 'Length of the straight tube section behind the opening.',
+    'Wandstärke des Trichters.': 'Wall thickness of the funnel.',
+    'Öffnungswinkel des Konus gegen die Achse.': 'Opening angle of the cone relative to the axis.',
+    'Länge des Konus.': 'Length of the cone.',
+    'Durchmesser des Schlossbolzens (Bohrung = Ø + Spiel).': 'Diameter of the lock bolt (bore = Ø + clearance).',
+    'Breite der Nase am Schlossbolzen.': 'Width of the tab on the lock bolt.',
+    'Gesamthöhe von Bolzen und Nase: von der Unterkante des Bolzens bis zur Oberkante der Nase – so, wie man sie mit dem Messschieber misst. Intern wird daraus die Höhe über der Achse (minus halber Bolzen-Ø).': 'Total height of bolt and tab: from the bottom of the bolt to the top of the tab – as measured with calipers. Internally, the height above the axis is derived from it (minus half the bolt Ø).',
+    'Eckenradius an der Nase.': 'Corner radius of the tab.',
+    'Länge der Drehnasen-Zone, vom Bolzenende gemessen. In dieser Zone ist die Nase niedriger/schmaler; sie dreht sich beim Abschließen mit.': 'Length of the rotating-tab zone, measured from the bolt end. In this zone the tab is lower/narrower; it rotates when locking.',
+    'Breite der Nase in der Drehnasen-Zone (rechts im Schnitt durch die Zone).': 'Width of the tab in the rotating-tab zone (right, in the section through the zone).',
+    'Gesamthöhe in der Drehnasen-Zone: Bolzen-Unterkante bis Oberkante der Zonen-Nase (Messschieber).': 'Total height in the rotating-tab zone: bottom of the bolt to the top of the zone tab (calipers).',
+    'Länge am Bolzenende, die beim Abschließen ausschwenkt (Nocken, gestrichelt im Schnitt). Dort wird in Ring und Hülle die Freimachung für die gedrehte Nase geschnitten. 0 = ohne Nocken.': 'Length at the bolt end that swings out when locking (cam, dashed in the section). There, the relief for the rotated tab is cut into the ring and shell. 0 = no cam.',
+    'Winkel, um den sich die Nase beim Abschließen dreht (Schnitt durch die Zone). Die Richtung ergibt sich aus der Einsteckseite: alle Schlösser drehen gleich, von der anderen Seite gesteckt also im Modell gespiegelt.': 'Angle by which the tab rotates when locking (section through the zone). The direction follows from the insertion side: all locks turn the same way, so when inserted from the other side it is mirrored in the model.',
+    'Von welcher Seite das Schloss eingesteckt wird. Die Drehrichtung des Nockens folgt automatisch.': 'The side from which the lock is inserted. The cam’s direction of rotation follows automatically.',
+    'Wo das Bolzenende liegt, gemessen von der Mitte des Schlosskastens (+ = über die Mitte hinaus). Unabhängig von der Hüllenlänge; begrenzt, damit am Bohrungsende die Hüllenwand bleibt.': 'Where the bolt end lies, measured from the centre of the lock housing (+ = beyond the centre). Independent of the shell length; limited so that the shell wall remains at the end of the bore.',
+    'Höhe der Schlossachse über der Mitte des vorderen Ringrohrs. Beim flachen Ring und beim externen Schloss automatisch: Schloss 0,6 mm über der Ring-Oberseite.': 'Height of the lock axis above the centre of the front ring tube. With the flat ring and the external padlock it is set automatically: lock 0.6 mm above the top of the ring.',
+    'Wo ein Fenster (v. a. an der Innenseite der Biegung) kürzer als dieser Wert würde, endet es mit einer sauberen Kante. 0 = Fenster laufen bis ca. 1 mm Länge.': 'Where a window (mainly on the inside of the bend) would get shorter than this, it ends with a clean edge. 0 = windows run down to about 1 mm length.',
+    'Eine Wandstärke für das Tropfenprofil: unten rund um die Bohrung und oben über der Nase.': 'One wall thickness for the teardrop profile: around the bore at the bottom and above the tab at the top.',
+    'Neigung der Profilflanken gegen die Senkrechte.': 'Slope of the profile flanks from vertical.',
+    'Eckenradius oben am Tropfenprofil.': 'Corner radius at the top of the teardrop profile.',
+    'Breite des Käfig-Mittelsegments zwischen den beiden Ring-Segmenten.': 'Width of the cage centre segment between the two ring segments.',
+    'Gesamtlänge der Hülle entlang der Schlossachse (symmetrisch).': 'Total length of the shell along the lock axis (symmetrical).',
+    'Dicke der beiden Endwände der Hülle.': 'Thickness of the two end walls of the shell.',
+    'Wandstärke der Hülle um das Profil.': 'Wall thickness of the shell around the profile.',
+    'Mindesthöhe der Hülle über der Schlossachse.': 'Minimum height of the shell above the lock axis.',
+    'Wie weit die Hülle unter die Schlossachse reicht.': 'How far the shell extends below the lock axis.',
+    'Kantenradius der Hülle.': 'Edge radius of the shell.',
+    'Fase an der oberen Hinterkante der Hülle.': 'Chamfer on the upper rear edge of the shell.',
+    'Schrägt die beiden vorderen Ecken des Schlosskastens ab (Draufsicht, an beiden Enden der Schlossachse). Breite = wie weit die Fase in Y nach innen reicht; 0 = aus. Gilt für Hülle und Ring-Segmente, das Ringrohr bleibt; um die Schlossbohrung bleibt immer 1 mm Wand.': 'Bevels the two front corners of the lock housing (top view, at both ends of the lock axis). Width = how far the chamfer reaches inwards in Y; 0 = off. Applies to the shell and ring segments, the ring tube stays; 1 mm of wall always remains around the lock bore.',
+    'Winkel der Eckfase gegen die Frontfläche: klein = flach (wenig Tiefe), groß = steil (schneidet weiter nach hinten).': 'Angle of the corner chamfer from the front face: small = shallow (little depth), large = steep (cuts further back).',
+    'Keilförmige Verstärkung unter dem Randwulst ein/aus.': 'Wedge-shaped reinforcement under the rim bead on/off.',
+    'Wie weit die Verstärkung (Schürze) hinter der Achse unter dem Randwulst ausläuft.': 'How far the reinforcement (apron) runs out under the rim bead behind the axis.',
+    'Rundung am Übergang Käfig ↔ Hülle.': 'Rounding at the cage ↔ shell transition.',
+    'Spiel der Bohrung um den Bolzen (radial).': 'Clearance of the bore around the bolt (radial).',
+    'Freimachung um Nase und Nocken.': 'Relief around tab and cam.',
+    'Spalt zwischen Ring- und Käfigteil im Schlosskasten: Ring-Segmente ↔ Hülle und Käfig-Mittelsegment ↔ Rinne im Ring (beide gleich).': 'Gap between the ring and cage parts in the lock housing: ring segments ↔ shell and cage centre segment ↔ groove in the ring (both the same).',
+    // ---- Zeichnung ----
+    'Seitenansicht': 'Side view',
+    'Vorderansicht': 'Front view',
+    'Y–Z (von vorn)': 'Y–Z (from the front)',
+    'Schnitt A–A': 'Section A–A',
+    'Schnitt B–B': 'Section B–B',
+    'Schnitt C–C': 'Section C–C',
+    'Schnitt D–D': 'Section D–D',
+    'Schlossachse': 'lock axis',
+    'Gelenkauge': 'hinge eye',
+    'Drehnase': 'Rotating tab',
+    'Schloss nominal (gestrichelt)': 'Lock nominal (dashed)',
+    'Abstand': 'Gap',
+    'Versatz': 'Offset',
+    'innen': 'inside',
+    'Achse': 'axis',
+    'Biegung': 'Bend',
+    'Verlauf': 'distribution',
+    'Wand': 'Wall',
+    'Kappe': 'Cap',
+    'Ring-Wand': 'Ring wall',
+    'Trichter: Rohr': 'Funnel: tube',
+    'Konus': 'Cone',
+    'Ende Ø': 'End Ø',
+    'Gehäuse': 'Housing',
+    'Mittelsegment': 'Centre segment',
+    'Kasten oben': 'Housing top',
+    'Spiel: Bohrung': 'Clearance: bore',
+    'Spiel': 'Clearance',
+    'Trichter': 'Funnel',
+    'Rohr': 'tube',
+    'Bohrung': 'bore',
+    'Nocken': 'cam',
+    'Ring ↔ Käfig': 'ring ↔ cage',
+    'zum Käfig': 'towards the cage',
+    'zur Front': 'towards the front',
+    'folgt der Einsteckseite': 'follows the insertion side',
+    'Freimachung': 'relief',
+    'B': 'W',
+  };
+  // Muster mit Zahlen: [RegExp auf den ganzen (getrimmten) Text, Ersatz-String oder Funktion(Treffer…)]
+  const N = '([−+-]?[\\d.,]+)';
+  const EN_PAT = [
+    [new RegExp('^Bereich ' + N + ' … ' + N + ' · Standard ' + N + '$'), 'Range $1 … $2 · Default $3'],
+    [/^⚠ wird durch (\d+) andere Maße überschrieben – Details$/, '⚠ overridden by $1 other settings – details'],
+    [/^⚠ wird durch 1 anderes Maß überschrieben – Details$/, '⚠ overridden by 1 other setting – details'],
+    [/^(.+) – überschrieben durch$/, (m, a) => tx(a) + ' – overridden by'],
+    [/^(\d+) Nutzermaß$/, '$1 measurements'],
+    [/^(\d+) gesetzt$/, '$1 set'],
+    [/^(\d+) überschreibt Nutzermaß$/, '$1 override measurements'],
+    [/^(Berechne|Export) (.+?)(?: @ ([\d.]+) mm)? …$/, (m, a, b, h) => (a === 'Export' ? 'Exporting ' : 'Computing ') + part(b) + (h ? ' @ ' + h + ' mm' : '') + ' …'],
+    [/^fertig \(([\d.]+) s, Raster ([\d.]+) mm\)(.*)$/, (m, s, h, rest) => 'done (' + s + ' s, grid ' + h + ' mm)' + rest.replace(/\(statt /g, '(was ')],
+    [/^3D-Maus: (.+)$/, (m, a) => '3D mouse: ' + (EN[a] || a)],
+    [/^(Speichern fehlgeschlagen|Datei konnte nicht gelesen werden|Datei nicht lesbar|Fehler im Worker)( \(\w+\))?: (.*)$/s, (m, a, b, c) => EN[a] + (b || '') + ': ' + (tx(c) || c)],
+    [/^Speicherort wählen für „(.+)“$/, 'Choose where to save “$1”'],
+    [/^(.+) \(Kopie\)$/, '$1 (copy)'],
+    [/^([XYZ]) = (.+?) \((.+)\)$/, (m, a, b, c) => a + ' = ' + b + ' (' + tx(c) + ')'],
+    [/^Ø (.+) innen$/, 'Ø $1 inside'],
+    [/^([\d.,]+) mm hoch$/, (m, a) => a.replace(',', '.') + ' mm high'],
+    [/^(Käfig oben|Ring unten) („.*“)$/, (m, a, b) => EN[a] + ' ' + b],
+    // Warnungen des Rechenkerns
+    [/^Einstecktiefe begrenzt auf (.+) mm ab Mitte \(Wand am Bohrungsende\)$/, 'Insertion depth limited to $1 mm from centre (wall at the end of the bore)'],
+    [/^Wand über\/neben der Nase nur (.+) mm – „Wand um Bolzen und Nase“ oder Flankenwinkel anpassen$/, 'Wall above/beside the tab only $1 mm – adjust “Wall around bolt and tab” or the flank angle'],
+    [/^Eckfase begrenzt auf (.+) mm \(Mittelsegment\)$/, 'Corner chamfer limited to $1 mm (centre segment)'],
+    [/^Bolzen reicht nicht \(ausreichend\) durch das Mittelsegment – Einstecktiefe mind\. (.+)$/, 'Bolt does not reach (far enough) through the centre segment – insertion depth at least $1'],
+    [/^Biegung begrenzt auf (.+)° \(Rohr würde sich überschneiden\)$/, 'Bend limited to $1° (tube would intersect itself)'],
+    [/^Spitzenöffnung begrenzt auf Ø (.+)$/, 'Tip opening limited to Ø $1'],
+    [/^Auflage an der Spitze begrenzt auf Ø (.+)$/, 'Print pad at the tip limited to Ø $1'],
+    [/^Auflage an der Spitze kaum größer als die Öffnung – Auflage-Ø erhöhen$/, 'Print pad at the tip barely larger than the opening – increase the pad Ø'],
+    [/^Innenlänge mind\. (.+) mm bei dieser Neigung\/Kuppe \(kürzer: Kuppe flacher oder Neigung kleiner\)$/, 'Inner length at least $1 mm with this tilt/dome (shorter: flatter dome or less tilt)'],
+    [/^Käfig um (.+) mm angehoben, damit der Ringabstand überall eingehalten wird$/, 'Cage raised by $1 mm so that the ring gap is kept everywhere'],
+    [/^Käfigwand unterschreitet den Ringabstand – Biegung, Neigung oder Ø prüfen$/, 'Cage wall is closer than the ring gap – check bend, tilt or Ø'],
+    [/^Randlinie beginnt unterhalb des Käfigrohrs \((.+)°\) – Neigung prüfen$/, 'Rim line starts below the cage tube ($1°) – check the tilt'],
+    [/^Fenster an der kürzesten Stelle nur (.+) mm lang – Mindest-Fensterlänge setzen \(oder weniger Querringe, schmalere Streben, weniger Biegung\)$/, 'Windows only $1 mm long at the shortest point – set a minimum window length (or fewer rings, narrower bars, less bend)'],
+    [/^Trichter-Konus gekürzt auf (.+) mm \(Abstand zur Käfigwand\)$/, 'Funnel cone shortened to $1 mm (distance to the cage wall)'],
+  ];
+  const part = (b) => b.split(' + ').map(x => x === 'Zeichnung' ? 'drawing' : x.replace(/ vereinfachen$/, ' (simplifying)')).join(' + ');
+
+  // Texte ohne Wörter (Zahlen, Einheiten, Achsen) gelten als sprachneutral
+  const NEUTRAL = /^(?:[\s\d.,×·≈%°Δ+\-−–→←↔⇐⟵✎=:\/()[\]Ø³▲▼✕●⚠…"„“]|mm|cm|MB|PLA|STL|JSON|3D|XZ|YZ|XY|[gksxXYZLHR]\b|CageSmith|GitHub|three\.js|v\d)*$/;
+  const isNeutral = (s) => NEUTRAL.test(s);
+  const dec = (s) => s.replace(/(\d),(\d)/g, '$1.$2');
+  const VALS = new Set(Object.values(EN));
+  const missing = new Set();
+  // Übersetzung eines Textstücks; null = unbekannt
+  const all = (parts, sep) => { const a = parts.map(tx); return a.every(x => x != null) ? a.join(sep) : null; };
+  // Zerlegungsregeln, der Reihe nach; null = Regel passt nicht, nächste versuchen
+  const RULES = [
+    (s) => s.includes(' · ') ? all(s.split(' · '), ' · ') : null,
+    (s) => { const m = /^\((.+)\)$/.exec(s); if (!m) return null; const r = tx(m[1]); return r == null ? null : '(' + r + ')'; },
+    (s) => { const m = /^([^\p{L}\d(]+\s)(.+)$/u.exec(s); if (!m) return null; const r = tx(m[2]); return r == null ? null : m[1] + r; },   // „⚠ …“, „· …“, „→ …“
+    (s) => { const m = /^([^:]+): (.+)$/.exec(s); if (!m) return null; const a = tx(m[1]), b = tx(m[2]); return a == null || b == null ? null : a + ': ' + b; },
+    (s) => s.includes(', ') ? all(s.split(', '), ', ') : null,
+    (s) => { const m = /^(.*\S) \(([^()]+)\)$/.exec(s); if (!m) return null; const a = tx(m[1]), b = tx(m[2]); return a == null || b == null ? null : a + ' (' + b + ')'; },
+    (s) => { const m = /^(.+) (\S+) → (\S+)$/.exec(s); if (!m) return null; const a = [m[1], m[2], m[3]].map(tx); return a.every(x => x != null) ? a[0] + ' ' + a[1] + ' → ' + a[2] : null; },
+    (s) => {                                                                // „Bezeichnung 12,3 …“
+      const m = /^(.*?\p{L}[^\d−+]*?) ([−+-]?\d.*)$/u.exec(s); if (!m) return null;
+      const a = tx(m[1]); if (a == null) return null;
+      const n = /^([−+-]?[\d.,]+°?)(?: (.+))?$/.exec(m[2]); if (!n) return null;
+      if (n[2] == null) return a + ' ' + dec(n[1]);
+      const r = tx(n[2]); return r == null ? null : a + ' ' + dec(n[1]) + ' ' + r;
+    },
+    (s) => {                                                                // aneinandergehängte Sätze: „Satz. Satz …“
+      for (let i = s.indexOf('. '); i > 0; i = s.indexOf('. ', i + 1)) {
+        const a = s.slice(0, i + 1); if (!Object.prototype.hasOwnProperty.call(EN, a)) continue;
+        const b = tx(s.slice(i + 2)); if (b != null) return EN[a] + ' ' + b;
+      }
+      return null;
+    },
+  ];
+  function tx(s) {
+    if (s == null) return null;
+    if (Object.prototype.hasOwnProperty.call(EN, s)) return EN[s];
+    if (isNeutral(s)) return dec(s);
+    for (const [re, rep] of EN_PAT) if (re.test(s)) return s.replace(re, rep);
+    for (const f of RULES) { const r = f(s); if (r != null) return r; }
+    return VALS.has(s) ? s : null;
+  }
+  // ganzer Text (mit Leerraum außen); unbekannte Texte werden gemerkt
+  function tr(s, noRecord) {
+    if (!en || s == null) return s;
+    const str = String(s), t = str.trim();
+    if (!t || !/\p{L}|\d/u.test(t)) return str;
+    if (OUT.has(t)) return str;
+    const r = tx(t);
+    if (r == null) { if (!noRecord && !VALS.has(t)) { missing.add(t); showMissing(); } return str; }
+    OUT.add(r); if (OUT.size > 20000) OUT.clear();
+    return str.replace(t, () => r);
+  }
+  const OUT = new Set();
+
+  // ---- Übersetzer für die Seite ----
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'INPUT']);
+  const ATTRS = ['title', 'placeholder', 'aria-label'];
+  const skipEl = (el) => !el || (el.closest && el.closest('[translate="no"]'));
+  function doText(n) {
+    const p = n.parentNode; if (!p || SKIP.has(p.nodeName) || skipEl(p)) return;
+    const v = n.nodeValue, r = tr(v); if (r !== v) n.nodeValue = r;
+  }
+  function doAttrs(el) {
+    if (skipEl(el)) return;
+    for (const a of ATTRS) if (el.hasAttribute(a)) { const v = el.getAttribute(a), r = tr(v); if (r !== v) el.setAttribute(a, r); }
+    if (el.nodeName === 'OPTGROUP' && el.hasAttribute('label')) { const v = el.getAttribute('label'), r = tr(v); if (r !== v) el.setAttribute('label', r); }
+  }
+  function walk(root) {
+    if (root.nodeType === 3) return doText(root);
+    if (root.nodeType !== 1 || SKIP.has(root.nodeName) || skipEl(root)) return;
+    doAttrs(root);
+    const it = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.nodeType === 1 && (SKIP.has(n.nodeName) || n.getAttribute('translate') === 'no')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    for (let n = it.nextNode(); n; n = it.nextNode()) n.nodeType === 3 ? doText(n) : doAttrs(n);
+  }
+  let mo = null;
+  function start() {
+    if (!en || mo) return;
+    walk(document.body);
+    document.title = tr(document.title.replace(/^CageSmith – Käfig & Ring/, 'CageSmith – Cage & Ring'), true);
+    mo = new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.type === 'childList') m.addedNodes.forEach(walk);
+        else if (m.type === 'characterData') doText(m.target);
+        else if (m.type === 'attributes') doAttrs(m.target);
+      }
+    });
+    mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS.concat('label') });
+  }
+  if (en) {
+    const A = window.alert.bind(window), P = window.prompt.bind(window), C = window.confirm.bind(window);
+    window.alert = (m) => A(tr(m));
+    window.prompt = (m, d) => P(tr(m), d);
+    window.confirm = (m) => C(tr(m));
+  }
+
+  // ---- Liste der fehlenden Übersetzungen (?i18n=fehlend) ----
+  const SHOW = q.get('i18n') === 'fehlend';
+  let mt = null;
+  function showMissing() {
+    if (!SHOW || mt) return;
+    mt = setTimeout(() => {
+      mt = null;
+      let box = document.getElementById('i18nMissing');
+      if (!box) {
+        box = document.createElement('div'); box.id = 'i18nMissing'; box.setAttribute('translate', 'no');
+        box.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:99999;width:420px;max-height:45vh;overflow:auto;background:#fff8e1;border:1px solid #b45309;border-radius:8px;padding:6px 8px;font:11px/1.35 monospace;white-space:pre-wrap';
+        document.body.appendChild(box);
+      }
+      box.textContent = 'i18n – noch deutsch (' + missing.size + '):\n' + [...missing].join('\n');
+    }, 300);
+  }
+
+  // ---- Sprache wechseln: Zustand für das Neuladen merken ----
+  const STASH = 'cagesmithLangStash';
+  function setLang(l) {
+    if (!ok(l) || l === lang) return;
+    try { localStorage.setItem('cagesmithLang', l); } catch (e) { }
+    try { if (typeof window.__langStash === 'function') sessionStorage.setItem(STASH, JSON.stringify(window.__langStash())); } catch (e) { }
+    const u = new URL(location.href); u.searchParams.delete('lang');
+    location.replace(u.toString());
+  }
+  function takeStash() {
+    try { const s = sessionStorage.getItem(STASH); sessionStorage.removeItem(STASH); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+  }
+  start();
+  return { lang, en, t: (s) => tr(s, true), tr, setLang, takeStash, missing, dec: en ? '.' : ',' };
+})();
+</script>
 <script>
 'use strict';
 /* ================= Skizzen & Hinweise zu den Parametern ================= */
@@ -1703,6 +2532,19 @@ const SK = (() => {
       },
     };
   }
+  /* ---- Flaches Ringprofil (v7.13): Querschnitt, gewölbt ---- */
+  F.ringFlat = {
+    base: `<path class="r" d="M30 36Q60 22 90 36L90 48Q60 34 30 48Z" stroke-linejoin="round"/>`
+      + T(4, 46, 'innen') + T(116, 46, 'außen', 'end') + T(60, 12, 'Käfigseite', 'middle') + T(116, 78, 'Querschnitt', 'end'),
+    ov: {
+      rPH: ext(90, 36, 104, 36) + ext(90, 48, 104, 48) + dim(101, 36, 101, 48),
+      rPW: ext(30, 48, 30, 66) + ext(90, 48, 90, 66) + dim(30, 63, 90, 63),
+      rPR: `<circle class="h" cx="32.5" cy="45.5" r="3"/>` + arrow(18, 60, 30, 48),
+      rPBend: H('M30 36L90 36', 'h hd') + dim(60, 36, 60, 29),
+      rPRot: H('M24 42L96 42', 'h hd') + H('M26 50L94 34', 'h hd') + H(arcD(60, 42, 30, 0, 13)),
+      rFlat: H('M30 36Q60 22 90 36L90 48Q60 34 30 48Z', 'h hw'),
+    },
+  };
   /* ---- Wölbungen: Ring schräg von vorn oben, flache Lage gestrichelt ---- */
   const ring3d = (mode, h) => {
     const pt = (t, hh) => { const a = t * Math.PI / 180, lift = mode === 'Y' ? hh * Math.cos(a) ** 2 : hh * Math.sin(a) ** 2; return [f1(60 + 44 * Math.cos(a)), f1(40 + 15 * Math.sin(a) - lift)]; };
@@ -1905,6 +2747,12 @@ const SK = (() => {
     rCorner: ['ringTop', 'Radius der vier Innenecken. Groß = eher oval, klein = eckig.'],
     rTubeD: ['ringSec', 'Außendurchmesser des Ringrohrs.'],
     rWall: ['ringSec', 'Wandstärke des Rohrs. Ab halbem Rohr-Ø ist der Ring massiv.'],
+    rFlat: ['ringFlat', 'Ring mit flachem, abgerundetem Profil statt Rundrohr. Der Ring ist dann massiv; Rohr-Ø, Wandstärke und Schlitz entfallen. Das Innenmaß bleibt die lichte Öffnung.'],
+    rPH: ['ringFlat', 'Dicke des Profils in Käfigrichtung (senkrecht zur Ringebene).'],
+    rPW: ['ringFlat', 'Breite des Profils von der Innenkante bis zur Außenkante.'],
+    rPR: ['ringFlat', 'Radius der vier Profilkanten. Ab halber Höhe sind Ober- und Unterseite voll gerundet.'],
+    rPBend: ['ringFlat', 'Wölbt das ganze Profil: + = Mitte nach oben (Kanten zum Körper), − = Mitte nach unten. Wert = Höhenunterschied zwischen Mitte und Kanten.'],
+    rPRot: ['ringFlat', 'Dreht das Profil um seine Mitte: + = Außenkante nach oben (Käfigseite), − = nach unten.'],
     rBendY: ['bendY', 'Wölbung quer: Seiten höher (+) oder tiefer (−) als vorn und hinten. Passt den Ring an die Körperform an.'],
     rBendX: ['bendX', 'Wölbung längs: vorn/hinten höher (+) oder tiefer (−) als die Seiten.'],
     rSlot: ['ringSec', 'Rohr als C-Profil mit Schlitz (leichter, flexibler) statt geschlossen.'],
@@ -1927,6 +2775,7 @@ const SK = (() => {
     cRingsN: ['cageWin', 'Anzahl der Querstreben (Ringe) zwischen den Fenstern.'],
     cStagger: ['cageWin', 'Versatz jeder zweiten Fensterspalte, in % einer Fensterlänge.'],
     cWinR: ['cageWin', 'Eckenradius der Fenster.'],
+    cWinMinL: ['cageWin', 'Wo ein Fenster (v. a. an der Innenseite der Biegung) kürzer als dieser Wert würde, endet es mit einer sauberen Kante. 0 = Fenster laufen bis ca. 1 mm Länge.'],
     cEdgeR: ['cageWin', 'Rundung der Fensterkanten (Kanten der Streben).'],
     cPhase: ['cageSec', 'Dreht das Strebenmuster um die Käfigachse.'],
     cGap: ['cageSide', 'Abstand zwischen Ringoberkante und Randwulst des Käfigs. Folgt der Ringkontur.'],
@@ -1954,6 +2803,9 @@ const SK = (() => {
     fWall: ['tip', 'Wandstärke des Trichters.'],
     fConeAng: ['tip', 'Öffnungswinkel des Konus gegen die Achse.'],
     fConeLen: ['tip', 'Länge des Konus.'],
+    lExt: ['lockSec', 'Statt des innenliegenden Einsteckschlosses eine glatte, durchgehende Bohrung quer durch den Schlosskasten – für den Bügel eines externen Vorhängeschlosses.'],
+    lShD: ['lockSec', 'Durchmesser des Schlossbügels. Die Bohrung wird um das Bolzenspiel größer.'],
+    lShDz: ['lockSec', 'Die Bügelbohrung liegt automatisch 0,6 mm über dem Ring (Rohr oder flaches Profil). Dieser Wert hebt sie samt Schlosskasten zusätzlich an, damit der Schlosskörper nicht am Ring anstößt. Der Raum darunter wird auf der Ringseite mit einem Sockel gefüllt.'],
     lBoreD: ['lockSec', 'Durchmesser des Schlossbolzens (Bohrung = Ø + Spiel).'],
     lTabW: ['lockSec', 'Breite der Nase am Schlossbolzen.'],
     lTabR: ['lockSec', 'Eckenradius an der Nase.'],
@@ -1965,7 +2817,7 @@ const SK = (() => {
     lCamAng: ['lockBolt', 'Winkel, um den sich die Nase beim Abschließen dreht (Schnitt durch die Zone). Die Richtung ergibt sich aus der Einsteckseite: alle Schlösser drehen gleich, von der anderen Seite gesteckt also im Modell gespiegelt.'],
     lSide: ['lockSide', 'Von welcher Seite das Schloss eingesteckt wird. Die Drehrichtung des Nockens folgt automatisch.'],
     lEndM: ['lockSide', 'Wo das Bolzenende liegt, gemessen von der Mitte des Schlosskastens (+ = über die Mitte hinaus). Unabhängig von der Hüllenlänge; begrenzt, damit am Bohrungsende die Hüllenwand bleibt.'],
-    lAxisDz: ['prof', 'Höhe der Schlossachse über der Mitte des vorderen Ringrohrs.'],
+    lAxisDz: ['prof', 'Höhe der Schlossachse über der Mitte des vorderen Ringrohrs. Beim flachen Ring und beim externen Schloss automatisch: Schloss 0,6 mm über der Ring-Oberseite.'],
     bWall: ['prof', 'Eine Wandstärke für das Tropfenprofil: unten rund um die Bohrung und oben über der Nase.'],
     bAng: ['prof', 'Neigung der Profilflanken gegen die Senkrechte.'],
     bTopR: ['prof', 'Eckenradius oben am Tropfenprofil.'],
@@ -2002,6 +2854,12 @@ const GROUPS = [
     ['rInW', 'Innenbreite (Y)', 25, 60, 0.1, 40],
     ['rInL', 'Innenlänge (X)', 25, 65, 0.1, 40],
     ['rCorner', 'Eckenradius innen', 2, 30, 0.5, 20],
+    ['rFlat', 'Flaches Ringprofil', 'bool', 0],
+    ['rPH', 'Ring-Profil Höhe', 1, 20, 0.1, 4, 'mm in Käfigrichtung'],
+    ['rPW', 'Ring-Profil Breite', 2, 40, 0.1, 10, 'mm von innen nach außen'],
+    ['rPR', 'Ring-Profil Radius', 0, 20, 0.1, 1.5, 'Kantenradius; ≥ halbe Höhe ⇒ voll gerundet'],
+    ['rPBend', 'Ring-Profil Wölbung', -15, 15, 0.1, 0, 'mm Mitte ↔ Kanten; + = Mitte nach oben, − = nach unten'],
+    ['rPRot', 'Ring-Profil Drehung', -90, 90, 1, 0, '° + = Außenkante nach oben'],
     ['rTubeD', 'Rohr-Ø außen', 6, 16, 0.1, 11],
     ['rWall', 'Wandstärke Ring', 1, 8, 0.1, 1.6, '≥ halber Rohr-Ø ⇒ massiv'],
     ['rBendY', 'Wölbung quer (Seiten)', -12, 12, 0.1, 5, 'mm Seiten über vorn/hinten; − = nach unten'],
@@ -2029,7 +2887,7 @@ const GROUPS = [
     ['cOffX', 'Versatz Käfig längs (X)', -15, 15, 0.1, 6, '+ = Richtung Schloss'],
     ['cRimD', 'Randwulst-Ø', 0, 8, 0.1, 4.6, '0 = ohne'],
     ['cWinOn', 'Fenster & Streben', 'bool', 1],
-    ['cBarsN', 'Längsstreben', 3, 20, 1, 12, 'Anzahl (gerade bei Versatz)'],
+    ['cBarsN', 'Längsstreben', 1, 20, 1, 12, 'Anzahl (gerade bei Versatz)'],
     ['cBarW', 'Strebenbreite', 1.2, 6, 0.1, 2.7],
     ['cRingsN', 'Querringe', 0, 12, 1, 3, 'Anzahl'],
     ['cStagger', 'Fensterversatz', 0, 90, 5, 50, '% einer Fensterlänge'],
@@ -2037,6 +2895,7 @@ const GROUPS = [
     ['cSpine', 'Rücken oben (Breite)', 0, 20, 0.5, 0, 'geschlossener Steg oben längs; 0 = aus'],
     ['cPhase', 'Strebendrehung', 0, 60, 1, 0, '°'],
     ['cWinR', 'Fensterrundung', 0, 6, 0.1, 3],
+    ['cWinMinL', 'Mindest-Fensterlänge', 0, 15, 0.5, 0, 'Fenster enden, wo sie kürzer würden'],
     ['cEdgeR', 'Strebenkanten-Rundung', 0, 2.5, 0.05, 1.2],
     ['cSolidStart', 'Geschlossener Rand', 0, 20, 0.5, 3],
     ['cLowN', 'Untere Fensterspalten', 0, 8, 1, 0, 'mit eigenem Rand'],
@@ -2053,7 +2912,10 @@ const GROUPS = [
     ['fConeAng', 'Konus-Halbwinkel', 5, 60, 1, 28, '°'],
     ['fConeLen', 'Konuslänge', 0, 25, 0.5, 12],
   ]},
-  { id: 'C', title: 'C · Schloss (Dummy)', open: false, subs: [['Bolzen & Nase', 1, 'lBoreD'], ['Drehnasen-Zone & Nocken', 1, 'lCamLen'], ['Lage', 1, 'lSide']], params: [
+  { id: 'C', title: 'C · Schloss (Dummy)', open: false, subs: [['Bolzen & Nase', 1, 'lExt'], ['Drehnasen-Zone & Nocken', 1, 'lCamLen'], ['Lage', 1, 'lSide']], params: [
+    ['lExt', 'Externes Schloss (Bügel durchgehend)', 'bool', 0],
+    ['lShD', 'Bügel-Ø', 3, 12, 0.05, 6.0, 'Bohrung = Ø + Spiel, läuft quer durch den Kasten'],
+    ['lShDz', 'Bohrung höher', 0, 20, 0.1, 0, 'mm; hebt Bohrung + Kasten an (Platz für den Schlosskörper), darunter Sockel'],
     ['lBoreD', 'Bolzen-Ø', 3, 10, 0.05, 6.0],
     ['lTabW', 'Nasenbreite', 1, 6, 0.05, 2.75],
     ['lTabHt', 'Nasenhöhe', 6, 18, 0.05, 10.0, 'gesamt: Bolzen unten → Nase oben'],
@@ -2109,7 +2971,7 @@ function applyBase(p) { for (const k in BASE_DEP) if (!+p['ov_' + k] && p[BASE_D
 applyBase(DEF);
 /* Werkseinstellungen (v7.11): Standardmaße und Käfig-Varianten Gitter / Geschwungen / Flat-cage (jeweils mit eigenen Schlüsseln) */
 const STD_PARAMS = {"cInLen":59.9,"gCageD":36,"gRingD":40,"rInW":38,"rInL":45,"rCorner":15,"rTubeD":11,"rWall":1.6,"rBendY":0,"rBendX":-5,"rSlot":1,"rSlotW":4,"rSlotAng":0,"rSlotPct":100,"rSlotLock":1,"cInD":33,"cInW":33,"cTipD":30,"cTipW":33,"cBend":60,"cBendProg":-25,"cTilt":30,"cWall":1.8,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cGap":9,"cOffX":4.5,"cRimD":4.6,"cWinOn":1,"cBarsN":12,"cBarW":2.7,"cRingsN":3,"cStagger":50,"cTwist":0,"cSpine":0,"cPhase":0,"cWinR":3,"cEdgeR":1.2,"cSolidStart":3,"cLowN":0,"cSolidLow":14,"cSolidTip":8,"cCap":2,"cDome":1.3,"cTipHole":9.3,"cTipFlatD":18,"cTipFlatAng":0,"fOn":1,"fTubeLen":7.5,"fWall":1.3,"fConeAng":20,"fConeLen":14,"lBoreD":6,"lTabW":2.75,"lTabHt":10,"lTabR":0.3,"lCamLen":6.1,"lCamTabW":2.2,"lCamTabHt":9.4,"lLobeLen":3,"lCamAng":47,"lSide":1,"lEndM":11.1,"lAxisDz":2.35,"bWall":1.8,"bAng":8,"bTopR":1.8,"webW":10,"hWidth":30,"hWall":1.9,"hWallMin":2,"hTop":14.2,"hBottom":0.5,"hRound":4,"hChamfer":5,"hChamLow":6,"hChamLowAng":30,"cSkirt":1,"hBack":25,"hFillet":1,"tBore":0.2,"tCam":0.2,"tFit":0.15,"ov_cInD":1,"ov_cInW":1,"ov_cTipD":1,"ov_cTipW":1,"ov_rInW":1,"ov_rInL":1,"ov_rCorner":1,"fitTest":0};
-const STD_KEYS = ['cInLen', 'gCageD', 'gRingD', 'rInW', 'rInL', 'rCorner', 'rTubeD', 'rWall', 'rBendY', 'rBendX', 'rSlot', 'rSlotW', 'rSlotAng', 'rSlotPct', 'rSlotLock', 'cInD', 'cInW', 'cTipD', 'cTipW', 'lBoreD', 'lTabW', 'lTabHt', 'lTabR', 'lCamLen', 'lCamTabW', 'lCamTabHt', 'lLobeLen', 'lCamAng', 'lSide', 'lEndM', 'lAxisDz', 'bWall', 'bAng', 'bTopR', 'webW', 'hWidth', 'hWall', 'hWallMin', 'hTop', 'hBottom', 'hRound', 'hChamfer', 'hChamLow', 'hChamLowAng', 'cSkirt', 'hBack', 'hFillet', 'tBore', 'tCam', 'tFit', 'cBend', 'cBendProg', 'cTilt', 'cWall', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen', 'cGap', 'cOffX', 'cBulge'];
+const STD_KEYS = ['cInLen', 'gCageD', 'gRingD', 'rInW', 'rInL', 'rCorner', 'rFlat', 'rPH', 'rPW', 'rPR', 'rPBend', 'rPRot', 'rTubeD', 'rWall', 'rBendY', 'rBendX', 'rSlot', 'rSlotW', 'rSlotAng', 'rSlotPct', 'rSlotLock', 'cInD', 'cInW', 'cTipD', 'cTipW', 'lBoreD', 'lTabW', 'lTabHt', 'lTabR', 'lCamLen', 'lCamTabW', 'lCamTabHt', 'lLobeLen', 'lCamAng', 'lSide', 'lEndM', 'lAxisDz', 'bWall', 'bAng', 'bTopR', 'webW', 'hWidth', 'hWall', 'hWallMin', 'hTop', 'hBottom', 'hRound', 'hChamfer', 'hChamLow', 'hChamLowAng', 'cSkirt', 'hBack', 'hFillet', 'tBore', 'tCam', 'tFit', 'cBend', 'cBendProg', 'cTilt', 'cWall', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen', 'cGap', 'cOffX', 'cBulge'];
 const CV_FACTORY = [
   { id: 'gitter', name: 'Gitter', params: {"cBend":60,"cBendProg":0,"cTilt":30,"cWall":1.8,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cGap":9,"cOffX":4,"cRimD":4.6,"cWinOn":1,"cBarsN":9,"cBarW":2.7,"cRingsN":3,"cStagger":35,"cTwist":0,"cSpine":0,"cPhase":0,"cWinR":3,"cEdgeR":1.2,"cSolidStart":3,"cLowN":3,"cSolidLow":31.5,"cSolidTip":2,"cCap":1.6,"cDome":1.2,"cTipHole":9.9,"cTipFlatD":14,"cTipFlatAng":-7,"fOn":1,"fTubeLen":7.3,"fWall":1.45,"fConeAng":20,"fConeLen":14.5}, keys: ['cBend', 'cBendProg', 'cTilt', 'cWall', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cGap', 'cOffX', 'cRimD', 'cWinOn', 'cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipHole', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen'], force: [] },
   { id: 'geschwungen', name: 'Geschwungen', params: {"cBend":60,"cBendProg":-25,"cTilt":30,"cWall":1.8,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cGap":9,"cOffX":4.5,"cRimD":4.6,"cWinOn":1,"cBarsN":7,"cBarW":2.7,"cRingsN":5,"cStagger":35,"cTwist":45,"cSpine":5.5,"cPhase":0,"cWinR":3,"cEdgeR":1.2,"cSolidStart":3,"cLowN":0,"cSolidLow":31.5,"cSolidTip":2,"cCap":1.6,"cDome":1.2,"cTipHole":9.9,"cTipFlatD":14,"cTipFlatAng":-7,"fOn":1,"fTubeLen":7.5,"fWall":1.3,"fConeAng":20,"fConeLen":14}, keys: ['cBend', 'cBendProg', 'cTilt', 'cWall', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cGap', 'cOffX', 'cRimD', 'cWinOn', 'cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipHole', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen'], force: [] },
@@ -2139,14 +3001,14 @@ let params = Object.assign({}, DEF);
 /* ================= UI ================= */
 const $ = (s) => document.querySelector(s);
 const fmt = (v, st) => { const dec = st >= 1 ? 0 : st >= 0.1 ? 1 : 2; return (+v).toFixed(dec); };
-const fmtDE = (v, d = 1) => (+v).toFixed(d).replace('.', ',');
+const fmtDE = (v, d = 1) => (+v).toFixed(d).replace('.', I18N.dec);   // Dezimalzeichen je Sprache
 const inputs = {};
 const TH = (k) => SK.has(k) ? `<span class="th">${SK.svg(k)}</span>` : '';
 let tipTmr = null;
 function showTip(el, m) {
   const box = $('#tipBox'); if (!SK.has(m.k)) return;
   let rng = '';
-  const nDE = (v) => String(+(+v).toFixed(3)).replace('.', ',');
+  const nDE = (v) => String(+(+v).toFixed(3)).replace('.', I18N.dec);
   if (m.type === 'num') rng = `Bereich ${nDE(m.min)} … ${nDE(m.max)} · Standard ${nDE(DEF[m.k])}`;
   box.innerHTML = `<h4>${m.label}</h4>${SK.svg(m.k)}<p>${SK.text(m.k)}</p>${m.hint ? `<div class="rng">${m.hint}</div>` : ''}${rng ? `<div class="rng">${rng}</div>` : ''}`;
   box.style.display = 'block';
@@ -2179,7 +3041,7 @@ function buildUI() {
       if (m.type === 'bool') {
         const r = document.createElement('div'); r.className = 'row';
         r.innerHTML = `${TH(m.k)}<label class="chk" style="margin:0"><input type="checkbox"> ${m.label}</label>`;
-        const cb = r.querySelector('input'); cb.addEventListener('change', () => setParam(m.k, cb.checked ? 1 : 0));
+        const cb = r.querySelector('input'); cb.addEventListener('change', () => { setParam(m.k, cb.checked ? 1 : 0); if (m.k === 'lExt' && cb.checked) extPresetAsk(); });
         inputs[m.k] = { set: (v) => { cb.checked = !!+v; } };
         rowEl[m.k] = r; hookTip(r, m); body.appendChild(r);
       } else if (m.type === 'select') {
@@ -2221,13 +3083,16 @@ function buildUI() {
 /* Regler nur zeigen, wenn sie wirken (Wert bleibt erhalten) */
 const rowEl = {};
 const SHOW = {
-  rSlotW: (p) => +p.rSlot, rSlotAng: (p) => +p.rSlot, rSlotLock: (p) => p.rSlotPct >= 100,
+  rSlotW: (p) => !+p.rFlat && +p.rSlot, rSlotAng: (p) => !+p.rFlat && +p.rSlot, rSlotLock: (p) => !+p.rFlat && !+p.lExt && p.rSlotPct >= 100,
+  ...Object.fromEntries(['rTubeD', 'rWall', 'rSlot', 'rSlotPct'].map(k => [k, (p) => !+p.rFlat])),
+  ...Object.fromEntries(['rPH', 'rPW', 'rPR', 'rPBend', 'rPRot'].map(k => [k, (p) => +p.rFlat])),
   cBulgeW: (p) => +p.cBulge, cBulgeH: (p) => +p.cBulge, cBulgeL: (p) => +p.cBulge,
   cSolidLow: (p) => +p.cWinOn && p.cLowN > 0, cTipFlatAng: (p) => p.cTipFlatD > 0 && +p.cDome >= 0.3, cTipFlatD: (p) => +p.cDome >= 0.3,
-  ...Object.fromEntries(['cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidTip'].map(k => [k, (p) => +p.cWinOn])),
+  ...Object.fromEntries(['cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cWinMinL', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidTip'].map(k => [k, (p) => +p.cWinOn])),
   fOn: (p) => p.cTipHole > 0, fTubeLen: (p) => p.cTipHole > 0 && +p.fOn, fWall: (p) => p.cTipHole > 0 && +p.fOn,
   fConeAng: (p) => p.cTipHole > 0 && +p.fOn, fConeLen: (p) => p.cTipHole > 0 && +p.fOn,
-  lCamAng: (p) => p.lLobeLen > 0,
+  lCamAng: (p) => !+p.lExt && p.lLobeLen > 0, lAxisDz: (p) => !+p.rFlat && !+p.lExt, lShD: (p) => +p.lExt, lShDz: (p) => +p.lExt,
+  ...Object.fromEntries(['lBoreD', 'lTabW', 'lTabHt', 'lTabR', 'lCamLen', 'lCamTabW', 'lCamTabHt', 'lLobeLen', 'lSide', 'lEndM'].map(k => [k, (p) => !+p.lExt])),
   hBack: (p) => +p.cSkirt, hChamLowAng: (p) => p.hChamLow > 0,
 };
 function updVis() { for (const k in SHOW) if (rowEl[k]) rowEl[k].style.display = SHOW[k](params) ? "" : "none"; }
@@ -2536,7 +3401,7 @@ function creaseGeometry(pos, idx, angDeg) {
 let firstFit = true;
 function showResult(m, job) {
   if (m.derived && m.derived.Li != null) {                  // getriebene Achslänge anzeigen; Alt-Datei (cLen) -> Innenlänge übernehmen
-    const el = $('#drvAxis'); if (el) el.textContent = '→ Achse ' + m.derived.L.toFixed(1).replace('.', ',') + ' mm';
+    const el = $('#drvAxis'); if (el) el.textContent = '→ Achse ' + fmtDE(m.derived.L) + ' mm';
     if (params.cLen != null && job.params && job.params.cLen != null) { params.cInLen = +m.derived.Li.toFixed(2); delete params.cLen; syncUI(); }
   }
   lastResult = m;
@@ -2722,9 +3587,9 @@ function drawAll() {
     const u = s1 / d.L, ri = p.cInD / 2 + (p.cTipD - p.cInD) / 2 * u;
     v.dim([cx - nx * ri, cz - nz * ri], [cx + nx * ri, cz + nz * ri], 0, 'Ø ' + n1(2 * ri) + ' innen', { col: '#2d6a8a' });
     if (d.holeR > 0) { const tx = d.Ex + d.dEx * d.aOut, tz = d.Ez + d.dEz * d.aOut; v.dim([tx - d.nEx * d.holeR, tz - d.nEz * d.holeR], [tx + d.nEx * d.holeR, tz + d.nEz * d.holeR], 5, 'Ø ' + n1(2 * d.holeR)); }
-    v.dim([d.hFront + 4, d.zFront], [d.hFront + 4, d.zL], -2, 'Achse ' + n1(p.lAxisDz));
+    v.dim([d.hFront + 4, d.zFront], [d.hFront + 4, d.zL], -2, 'Achse ' + n1(d.zL - d.zFront));
     if (ax.length > 1) v.line(ax);
-    v.note(`Wand ${n1(p.cWall)} · Kappe ${n1(p.cCap)} · Ring-Wand ${n1(p.rWall)}`);
+    v.note(+p.rFlat ? `Wand ${n1(p.cWall)} · Kappe ${n1(p.cCap)} · Ring-Profil ${n1(p.rPW)} × ${n1(p.rPH)}` : `Wand ${n1(p.cWall)} · Kappe ${n1(p.cCap)} · Ring-Wand ${n1(p.rWall)}`);
     if (+p.fOn && d.holeR > 0) v.note(`Trichter: Rohr ${n1(p.fTubeLen)} · Konus ${p.fConeAng}° × ${n1(p.fConeLen)} · Ende Ø ${n1(2 * (d.holeR + p.fConeLen * d.ftan))}`);
     out.push(card(v, true));
   }
@@ -2791,12 +3656,19 @@ function stlBinary(r, name) {
   }
   return new Blob([buf], { type: 'model/stl' });
 }
-function fileName(part, h) {
-  const p = params; const t = 'sp' + p.tBore.toFixed(2).replace('.', '');
-  const fit = +p.fitTest ? '_passtest' : '';
+/* Datum + Uhrzeit in jeden Dateinamen beim Speichern (v7.14): name_JJJJ-MM-TT_HHMM.ext (ohne Doppelpunkt, Windows-tauglich) */
+function withStamp(name) {
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  const ts = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes());
+  return /\.[a-z0-9]+$/i.test(name) ? name.replace(/(\.[a-z0-9]+)$/i, '_' + ts + '$1') : name + '_' + ts;
+}
+function fileName(part, h) { return withStamp(fileNameRaw(part, h)); }
+function fileNameRaw(part, h) {
+  const p = params, E = I18N.en; const t = (E ? 'cl' : 'sp') + p.tBore.toFixed(2).replace('.', '');   // Dateinamen je Sprache (v7.12)
+  const fit = +p.fitTest ? (E ? '_fittest' : '_passtest') : '';
   if (part === 'ring') return `cagesmith_ring_${p.rInW}x${p.rInL}_W${p.rBendY}_${t}${fit}_r${h}.stl`;
-  if (part === 'cage') return `cagesmith_kaefig_D${p.cInD}_L${lastDerived && lastDerived.Li != null ? lastDerived.Li.toFixed(1) : p.cInLen}_W${p.cBend}${+p.fOn ? '_trichter' : ''}_${t}${fit}_r${h}.stl`;
-  return `cagesmith_schloss_dummy_D${p.lBoreD}_r${h}.stl`;
+  if (part === 'cage') return `cagesmith_${E ? 'cage' : 'kaefig'}_D${p.cInD}_L${lastDerived && lastDerived.Li != null ? lastDerived.Li.toFixed(1) : p.cInLen}_W${p.cBend}${+p.fOn ? (E ? '_funnel' : '_trichter') : ''}_${t}${fit}_r${h}.stl`;
+  return `cagesmith_${E ? 'lock' : 'schloss'}_dummy_D${p.lBoreD}_r${h}.stl`;
 }
 function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
@@ -2806,14 +3678,14 @@ function download(blob, name) {
    Chrome/Edge: Systemdialog „Speichern unter“ (merkt sich je Dateiart den zuletzt benutzten Ordner).
    Andere Browser: Name abfragen, dann normaler Download (Ordner nach Browser-Einstellung). */
 const CAN_PICK = typeof window.showSaveFilePicker === 'function';
-const FTYPES = { stl: { description: 'STL-Datei', accept: { 'model/stl': ['.stl'] } }, json: { description: 'JSON-Datei', accept: { 'application/json': ['.json'] } } };
+const FTYPES = { stl: { description: I18N.t('STL-Datei'), accept: { 'model/stl': ['.stl'] } }, json: { description: I18N.t('JSON-Datei'), accept: { 'application/json': ['.json'] } } };
 // kleiner Rückfrage-Dialog: liefert true bei „weiter“ (neuer Klick = Nutzeraktion für den nächsten Systemdialog)
 function askClick(text, ok) {
   return new Promise((res) => {
     const bg = document.createElement('div');
     bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:99999;display:flex;align-items:center;justify-content:center';
     bg.innerHTML = '<div style="background:#fff;padding:16px 18px;border-radius:8px;box-shadow:0 6px 30px rgba(0,0,0,.3);max-width:420px;font:14px system-ui"><div style="margin-bottom:12px"></div><div style="text-align:right"><button data-a="0">Abbrechen</button> <button data-a="1" style="font-weight:600">' + ok + '</button></div></div>';
-    bg.querySelector('div > div').textContent = text;
+    bg.firstChild.firstChild.textContent = text;          // v7.12: vorher 'div > div' = äußerer Kasten (Knöpfe verschwanden)
     bg.addEventListener('click', (e) => { const a = e.target.dataset && e.target.dataset.a; if (a == null) return; bg.remove(); res(a === '1'); });
     document.body.appendChild(bg); bg.querySelector('[data-a="1"]').focus();
   });
@@ -2854,10 +3726,11 @@ function doExport(m, job) {
     const r = m.parts[k]; if (!r) continue; const bl = stlBinary(r, k);
     const t = (job.targets && job.targets[k]) || { name: fileName(k, m.h) };
     writeTarget(t, bl).catch(e => alert('Speichern fehlgeschlagen (' + k + '): ' + e.message));
-    const n = r.index.length / 3; info.push(k + ': ' + Math.round(n / 1000) + 'k Δ' + (r.trisBefore ? ' (statt ' + Math.round(r.trisBefore / 1000) + 'k)' : '') + ', ' + (bl.size / 1048576).toFixed(1).replace('.', ',') + ' MB'); }
+    const n = r.index.length / 3; info.push(k + ': ' + Math.round(n / 1000) + 'k Δ' + (r.trisBefore ? ' (statt ' + Math.round(r.trisBefore / 1000) + 'k)' : '') + ', ' + fmtDE(bl.size / 1048576) + ' MB'); }
   lastExpInfo = info.join(' · ');
 }
 document.querySelectorAll('[data-exp]').forEach(b => b.addEventListener('click', async () => {
+  if (!(await firstExportHint())) return;                // v7.12: einmaliger Hinweis Passungstest/Sicherheit
   const what = b.dataset.exp, h = +$('#expRes').value;
   const parts = what === 'both' ? ['ring', 'cage'] : [what];
   const simp = +$('#expSimp').value, p0 = Object.assign({}, params);
@@ -2889,11 +3762,12 @@ function applyUi(u) {
   if (u.splitPos != null) setSplit(u.splitPos);
   if (Array.isArray(u.groupsOpen)) document.querySelectorAll('#groups details.grp, #groups details.sub').forEach((d, i) => { if (u.groupsOpen[i] != null) d.open = !!u.groupsOpen[i]; });
 }
-$('#saveJson').addEventListener('click', () => saveAs(new Blob([JSON.stringify(Object.assign({}, params, { _ui: uiState() }), null, 2)], { type: 'application/json' }), 'cagesmith-einstellungen.json', 'json', 'settings'));
+$('#saveJson').addEventListener('click', () => saveAs(new Blob([JSON.stringify(Object.assign({ _ver: APP_VER }, params, { _ui: uiState() }), null, 2)], { type: 'application/json' }), withStamp(I18N.en ? 'cagesmith-settings.json' : 'cagesmith-einstellungen.json'), 'json', 'settings'));
 $('#loadJson').addEventListener('click', () => $('#fileIn').click());
 $('#fileIn').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { const o = JSON.parse(await f.text()); const ui = o._ui; delete o._ui; migrate(o); for (const k in o) if (!(k in DEF) && k !== 'cLen') delete o[k]; params = Object.assign({}, DEF, o); syncUI(); markCustom(null); applyUi(ui); schedulePreview(true); }
+  try { const o = JSON.parse(await f.text()); const ui = o._ui, fv = typeof o._ver === 'string' ? o._ver : null; delete o._ui; delete o._ver; migrate(o); for (const k in o) if (!(k in DEF) && k !== 'cLen') delete o[k]; params = Object.assign({}, DEF, o); syncUI(); markCustom(null); applyUi(ui); schedulePreview(true);
+    if (rnGeo(fv)) rnBox(rnT().file(fv), rnHTML(fv, true), rnT().warn); }   // ältere Datei: geänderte Formen/Passung melden
   catch (err) { alert('Datei konnte nicht gelesen werden: ' + err.message); }
   e.target.value = '';
 });
@@ -2947,9 +3821,9 @@ function migrate(o) {
 // ov_<Maß> folgt immer seinem Maß.
 const has = (list, k) => !!list && list.includes(k.startsWith('ov_') ? k.slice(3) : k);
 const KINDS = {
-  um: { title: 'Nutzermaße', one: 'Nutzermaß', sel: '#umSel', fileName: 'cagesmith-nutzermasse.json', type: 'cagesmith-nutzermasse', oldType: 'stl-generator-nutzermasse',
+  um: { title: 'Nutzermaße', one: 'Nutzermaß', sel: '#umSel', fileName: I18N.en ? 'cagesmith-user-measurements.json' : 'cagesmith-nutzermasse.json', type: 'cagesmith-nutzermasse', oldType: 'stl-generator-nutzermasse',
         factory: FACTORY_UM, user: [], dirty: false, ref: FACTORY_UM[0], allowed: null, defKeys: UM_DEFAULT },
-  cv: { title: 'Käfig-Varianten', one: 'Käfig-Variante', sel: '#variant', fileName: 'cagesmith-kaefig-varianten.json', type: 'cagesmith-kaefig-varianten', oldType: 'stl-generator-kaefig-varianten',
+  cv: { title: 'Käfig-Varianten', one: 'Käfig-Variante', sel: '#variant', fileName: I18N.en ? 'cagesmith-cage-variants.json' : 'cagesmith-kaefig-varianten.json', type: 'cagesmith-kaefig-varianten', oldType: 'stl-generator-kaefig-varianten',
         factory: FACTORY_VARIANTS, user: [], dirty: false, ref: FACTORY_VARIANTS[0], allowed: CAGE_KEYS, defKeys: B_KEYS },
 };
 const OLD_VAR_FILE_TYPE = 'stl-generator-varianten';         // v7.2-Varianten-Datei (keep-Listen)
@@ -2959,7 +3833,7 @@ function escH(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<'
 function fillSel(kind, sel) {
   const K = KINDS[kind], s = $(K.sel), cur = sel != null ? sel : s.value;
   let h = K.factory.map(v => `<option value="f:${v.id}">${escH(v.name)}</option>`).join('');
-  if (K.user.length) h += `<optgroup label="Aus ${K.one === 'Nutzermaß' ? 'Nutzermaß' : 'Varianten'}-Datei">${K.user.map((v, i) => `<option value="u:${i}">${escH(v.name)}</option>`).join('')}</optgroup>`;
+  if (K.user.length) h += `<optgroup label="${K.one === 'Nutzermaß' ? 'Aus Nutzermaß-Datei' : 'Aus Varianten-Datei'}">${K.user.map((v, i) => `<option value="u:${i}" translate="no">${escH(v.name)}</option>`).join('')}</optgroup>`;
   h += `<option value="custom">Eigene Einstellung</option>`;
   s.innerHTML = h; s.value = [...s.options].some(o => o.value === cur) ? cur : 'custom';
 }
@@ -2971,6 +3845,34 @@ function entryByValue(kind, val) {
 }
 function valueOf(kind, e) { const K = KINDS[kind]; return e.factory ? 'f:' + e.id : 'u:' + K.user.indexOf(e); }
 // Handänderung: betroffene Auswahl auf „Eigene Einstellung“ (k = null: beide)
+/* Externes Schloss: empfohlene Werte beim Einschalten anbieten (OK = übernehmen, Abbrechen = nur umschalten) */
+const EXT_PRESET = { lShDz: 2.4, hTop: 8, hBottom: 6, hWidth: 21.8, webW: 6 };   // Höhe: Achse folgt automatisch dem Ring (Rohr oder flach)
+function extPresetAsk() {
+  const ch = Object.keys(EXT_PRESET).filter(k => META[k] && +params[k] !== EXT_PRESET[k]);
+  if (!ch.length) return;
+  const bg = document.createElement('div');
+  bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:99999;display:flex;align-items:center;justify-content:center';
+  bg.innerHTML = '<div style="background:#fff;padding:16px 18px;border-radius:8px;box-shadow:0 6px 30px rgba(0,0,0,.3);max-width:460px;font:14px/1.45 system-ui">'
+    + '<div style="font-weight:600;margin-bottom:6px">Empfohlene Werte für das externe Schloss laden?</div>'
+    + '<div style="margin-bottom:8px">Bohrung über dem Ring (Höhe folgt dem Ring), niedrigerer und schmalerer Kasten, damit der Schlosskörper frei hängt.</div>'
+    + '<table style="border-collapse:collapse;margin-bottom:12px;font-size:13px"></table>'
+    + '<div style="display:flex;gap:6px;justify-content:flex-end"><button data-a="n">Abbrechen</button><button data-a="y" class="primary">OK</button></div></div>';
+  const tb = bg.querySelector('table');
+  for (const k of ch) {
+    const tr = document.createElement('tr');
+    const td = (t, st) => { const c = document.createElement('td'); c.textContent = t; c.style.cssText = 'padding:1px 8px 1px 0;' + (st || ''); tr.appendChild(c); };
+    td(META[k].label); td(fmtVal(k, params[k]), 'color:#888;text-align:right'); td('→'); td(fmtVal(k, EXT_PRESET[k]), 'font-weight:600;text-align:right');
+    tb.appendChild(tr);
+  }
+  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  bg.addEventListener('click', (e) => {
+    const a = e.target.dataset && e.target.dataset.a; if (!a && e.target !== bg) return; close();
+    if (a === 'y') { for (const k of ch) { params[k] = EXT_PRESET[k]; markCustom(k); } syncUI(); schedulePreview(); }
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(bg); bg.querySelector('[data-a="y"]').focus();
+}
 function markCustom(k) {
   if (k === 'fitTest') return;
   if (k == null || has(umKeys(), k)) $('#umSel').value = 'custom';
@@ -3031,14 +3933,16 @@ function markDirty() { veKind().dirty = true; $('#veDirty').style.display = ''; 
 function veOpen(kind) {
   if (kind) { if (kind !== veK) veSel = 0; veK = kind; }
   const K = veKind();
-  $('#veTitle').textContent = K.title + '-Editor';
-  $('#veLoad').textContent = (veK === 'um' ? 'Nutzermaß' : 'Varianten') + '-Datei laden…';
-  $('#veSave').textContent = (veK === 'um' ? 'Nutzermaß' : 'Varianten') + '-Datei speichern…';
+  $('#veTitle').textContent = veK === 'um' ? 'Nutzermaße-Editor' : 'Käfig-Varianten-Editor';
+  $('#veLoad').textContent = veK === 'um' ? 'Nutzermaß-Datei laden…' : 'Varianten-Datei laden…';
+  $('#veSave').textContent = veK === 'um' ? 'Nutzermaß-Datei speichern…' : 'Varianten-Datei speichern…';
   $('#veKeepUser').textContent = veK === 'um' ? 'Standard-Haken (A, C, D, E, Grundeinst.)' : 'Standard-Haken (alle aus B)';
   $('#veHelp').textContent = veK === 'um'
     ? 'Haken „gehört zum Nutzermaß“ = dieser Regler wird beim Wählen des Nutzermaßes gesetzt und von Käfig-Varianten nicht verändert (außer eine Variante überschreibt ihn ausdrücklich). Zeilen mit anderem Wert als aktuell sind markiert; ⟵ = aus Grundeinstellung, ✎ = überschrieben.'
     : 'Nur Käfig-Einstellungen. „setzt die Variante“ = wird beim Wählen übernommen – gehört der Regler zum aktiven Nutzermaß, aber nur mit Haken „überschreibt Nutzermaß“ (z. B. Innenlänge beim flachen Käfig). Zeilen mit anderem Wert als aktuell sind markiert.';
-  $('#veHelp').textContent += ' Werte in der Spalte „' + (veK === 'um' ? 'Nutzermaß' : 'Variante') + '“ direkt ändern; ⇐ übernimmt nur den aktuellen Wert dieser Zeile. Regler im Hauptfenster ändern den gespeicherten Eintrag nicht (erst „Werte übernehmen“ bzw. ⇐).';
+  $('#veHelp').textContent += ' ' + (veK === 'um'
+    ? 'Werte in der Spalte „Nutzermaß“ direkt ändern; ⇐ übernimmt nur den aktuellen Wert dieser Zeile. Regler im Hauptfenster ändern den gespeicherten Eintrag nicht (erst „Werte übernehmen“ bzw. ⇐).'
+    : 'Werte in der Spalte „Variante“ direkt ändern; ⇐ übernimmt nur den aktuellen Wert dieser Zeile. Regler im Hauptfenster ändern den gespeicherten Eintrag nicht (erst „Werte übernehmen“ bzw. ⇐).');
   $('#veDirty').style.display = K.dirty ? '' : 'none';
   $('#varDlg').style.display = 'flex'; $('#veClose2').style.display = 'none'; veRender();
 }
@@ -3048,10 +3952,10 @@ function veClose(force) {
 }
 function veRender() {
   const all = veAll(), K = veKind(), cv = veK === 'cv'; veSel = Math.max(0, Math.min(veSel, all.length - 1));
-  $('#veList').innerHTML = all.map((v, i) => `<div class="veItem${i === veSel ? ' sel' : ''}${v.factory ? ' fac' : ''}" data-i="${i}">${escH(v.name)}${v.factory ? ' <small>(ab Werk)</small>' : ''}</div>`).join('');
+  $('#veList').innerHTML = all.map((v, i) => `<div class="veItem${i === veSel ? ' sel' : ''}${v.factory ? ' fac' : ''}" data-i="${i}"${v.factory ? '' : ' translate="no"'}>${escH(v.name)}${v.factory ? ' <small>(ab Werk)</small>' : ''}</div>`).join('');
   $('#veList').querySelectorAll('.veItem').forEach(el => el.addEventListener('click', () => { veSel = +el.dataset.i; veRender(); }));
   const v = veCur(), ro = !!v.factory;
-  $('#veName').value = v.name; $('#veName').disabled = ro;
+  $('#veName').value = v.factory ? I18N.t(v.name) : v.name; $('#veName').disabled = ro;
   for (const id of ['veTake', 'veKeepUser', 'veKeepNone', 'veDel', 'veUp', 'veDown']) $('#' + id).disabled = ro;
   $('#veCopy').textContent = ro ? 'Als Kopie bearbeiten' : 'Duplizieren';
   $('#veRo').style.display = ro ? '' : 'none';
@@ -3062,7 +3966,7 @@ function veRender() {
     const m = META[k];
     if (m.type === 'bool') return `<input type="checkbox" class="veIn" data-k="${k}"${+x ? ' checked' : ''}>`;
     if (m.type === 'select') return `<select class="veIn" data-k="${k}">${m.opts.map(o => `<option value="${escH(o[0])}"${String(o[0]) === String(x) ? ' selected' : ''}>${escH(o[1])}</option>`).join('')}</select>`;
-    return `<input type="text" inputmode="decimal" class="veIn" data-k="${k}" title="${String(m.min).replace('.', ',')} … ${String(m.max).replace('.', ',')}" value="${String(+x).replace('.', ',')}">`;
+    return `<input type="text" inputmode="decimal" class="veIn" data-k="${k}" title="${String(m.min).replace('.', I18N.dec)} … ${String(m.max).replace('.', I18N.dec)}" value="${String(+x).replace('.', I18N.dec)}">`;
   };
   let h = '';
   for (const g of GROUPS) {
@@ -3111,7 +4015,7 @@ function veRender() {
 }
 function veMake(name, p, keys, force) { const e = { name, params: Object.assign({}, p), keys: keys.slice() }; if (veK === 'cv') e.force = (force || []).slice(); return e; }
 function veNewFromCurrent(name) {
-  const K = veKind(); K.user.push(veMake(name || (veK === 'um' ? 'Neues Nutzermaß' : 'Neue Variante'), params, K.defKeys, []));
+  const K = veKind(); K.user.push(veMake(name || I18N.t(veK === 'um' ? 'Neues Nutzermaß' : 'Neue Variante'), params, K.defKeys, []));
   veSel = K.factory.length + K.user.length - 1; markDirty(); veRender();
 }
 function veUserIdx() { return veSel - veKind().factory.length; }
@@ -3123,7 +4027,7 @@ function wireVarEditor() {
   $('#veSaveClose').addEventListener('click', async () => { if (await veSaveFile()) veClose(true); });
   $('#veNew').addEventListener('click', () => veNewFromCurrent());
   $('#veCopy').addEventListener('click', () => {
-    const v = veCur(), K = veKind(); K.user.push(veMake(v.name + (v.factory ? '' : ' (Kopie)'), v.params, v.keys, v.force));
+    const v = veCur(), K = veKind(); K.user.push(veMake(v.factory ? I18N.t(v.name) : v.name + ' (' + I18N.t('Kopie') + ')', v.params, v.keys, v.force));
     veSel = K.factory.length + K.user.length - 1; markDirty(); veRender();
   });
   const U = () => veKind().user;
@@ -3141,12 +4045,12 @@ function wireVarEditor() {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { veLoadText(await f.text()); } catch (err) { alert('Datei nicht lesbar: ' + err.message); }
   });
-  window.addEventListener('beforeunload', (e) => { if (KINDS.um.dirty || KINDS.cv.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => { if (!window.__langSwitch && (KINDS.um.dirty || KINDS.cv.dirty)) { e.preventDefault(); e.returnValue = ''; } });
 }
 async function veSaveFile() {
   const K = veKind();
   const o = { type: K.type, version: 1, items: K.user.map(v => veK === 'cv' ? { name: v.name, params: v.params, keys: v.keys, force: v.force } : { name: v.name, params: v.params, keys: v.keys }) };
-  const ok = await saveAs(new Blob([JSON.stringify(o, null, 2)], { type: 'application/json' }), K.fileName, 'json', veK === 'cv' ? 'variants' : 'usermeasures');
+  const ok = await saveAs(new Blob([JSON.stringify(o, null, 2)], { type: 'application/json' }), withStamp(K.fileName), 'json', veK === 'cv' ? 'variants' : 'usermeasures');
   if (!ok) return false;
   K.dirty = false; $('#veDirty').style.display = 'none';
   return true;
@@ -3170,7 +4074,7 @@ function veLoadText(txt) {
     items = o.variants.map(v => {
       const keep = Array.isArray(v.keep) ? v.keep : [];
       const keys = CAGE_KEYS.filter(k => !keep.includes(k));
-      return { name: String(v.name || 'Variante'), params: cleanParams(v.params), keys, force: ['cInLen', 'gCageD'].filter(k => keys.includes(k)) };
+      return { name: String(v.name || I18N.t('Variante')), params: cleanParams(v.params), keys, force: ['cInLen', 'gCageD'].filter(k => keys.includes(k)) };
     });
   } else throw new Error(veK === 'um' ? 'keine Nutzermaß-Datei' : 'keine Varianten-Datei');
   K.user = items; K.dirty = false; $('#veDirty').style.display = 'none';
@@ -3179,79 +4083,368 @@ function veLoadText(txt) {
 }
 fillSel('um', 'f:std'); fillSel('cv', 'f:std'); wireVarEditor();
 
+/* ---- Sprache DE | EN (v7.12): Umschalten lädt die Seite neu; Einstellungen, Auswahl und geladene Nutzermaße/Varianten werden mitgenommen ---- */
+window.__langStash = () => ({
+  p: params, ui: uiState(), um: $('#umSel').value, cv: $('#variant').value,
+  umRef: KINDS.um.ref ? valueOf('um', KINDS.um.ref) : null, cvRef: KINDS.cv.ref ? valueOf('cv', KINDS.cv.ref) : null,
+  umU: KINDS.um.user, cvU: KINDS.cv.user, umD: KINDS.um.dirty, cvD: KINDS.cv.dirty, note: $('#varNote').style.display === 'none' ? '' : 1,
+});
+document.querySelectorAll('#langSw button').forEach(b => {
+  b.classList.toggle('on', b.dataset.lang === I18N.lang);
+  b.addEventListener('click', () => { window.__langSwitch = true; I18N.setLang(b.dataset.lang); });
+});
+
+/* ---- Hilfe & Sicherheit (v7.12): Fenster mit Reitern, Texte je Sprache (nicht über das Wörterbuch) ----
+   Die öffentliche Fassung ergänzt im Reiter „Über“ Version, Links und Datenschutz (#helpOnline, release/oeffentlich.html). */
+const HELP = {
+  de: {
+    title: 'Hilfe & Sicherheit', close: 'Schließen',
+    tabs: [
+      ['safe', 'Sicherheit & Notfall', `
+<div class="warn"><b>Kein Medizinprodukt. Nutzung auf eigene Verantwortung.</b> CageSmith erzeugt nur 3D-Modelle. Ein am Körper getragenes Teil kann bei falscher Passung Druckstellen, Hautverletzungen, Schwellungen oder Durchblutungsstörungen verursachen.</div>
+<h3>Sofort abnehmen bei</h3>
+<ul><li>Schmerzen, Taubheit oder Kribbeln</li><li>kalter, bläulicher oder dunkler Haut</li><li>starker Schwellung, Druckstellen, offenen Hautstellen</li><li>Problemen beim Wasserlassen</li></ul>
+<h3>Für den Notfall vorsorgen</h3>
+<ul>
+<li>Schlüssel bzw. eine Möglichkeit zum schnellen Öffnen immer griffbereit halten.</li>
+<li>Kunststoff lässt sich im Notfall aufschneiden. Vorher klären, mit welchem Werkzeug das am eigenen Druck sicher ginge, und es bereitlegen.</li>
+<li>Lässt sich das Teil wegen einer Schwellung nicht mehr abnehmen: nicht abwarten, sondern ärztliche Hilfe holen (Notaufnahme).</li>
+</ul>
+<h3>Vorsichtig anfangen</h3>
+<ul>
+<li>Der <b>Ring</b> ist das kritischste Maß: zu eng behindert den Blutfluss. Lieber etwas größer anfangen.</li>
+<li>Mit kurzer Tragedauer beginnen (z. B. eine Stunde) und langsam steigern. Nicht im Schlaf, beim Sport oder auf Reisen tragen, bevor die Passung erprobt ist.</li>
+<li>Vor jeder Nutzung auf Risse, Brüche, scharfe Kanten und sich lösende Schichten prüfen. Beschädigte Teile nicht mehr verwenden.</li>
+<li>Täglich reinigen und die Haut kontrollieren.</li>
+<li>Nur einvernehmlich: Absprachen treffen, ein Abbruchsignal vereinbaren und jederzeit respektieren.</li>
+</ul>`],
+      ['measure', 'Maße nehmen', `
+<p>Im entspannten Zustand und bei angenehmer Raumtemperatur messen, am besten mehrmals an verschiedenen Tagen. Die Werte mit „Nutzermaße…“ als eigenen Eintrag speichern.</p>
+<h3>Ring (Grundeinstellung „A-Ring-Durchmesser“)</h3>
+<ul>
+<li>Umfang an der Basis messen, dort, wo der Ring sitzen soll (Papierstreifen oder Maßband, nicht straff ziehen).</li>
+<li>Durchmesser = Umfang ÷ 3,14. Der Wert ist das <b>Innenmaß</b> des Rings.</li>
+<li>Für einen ovalen Ring unter „A · Ring“ die Grundeinstellung überschreiben und Innenbreite und Innenlänge einzeln einstellen.</li>
+</ul>
+<h3>Käfig</h3>
+<ul>
+<li><b>Innendurchmesser (Käfig)</b>: eigener Durchmesser plus etwas Luft. Zu eng drückt, zu weit lässt mehr Bewegung zu.</li>
+<li><b>Innenlänge</b>: gemessen von der Mitte des Randwulsts längs der gebogenen Mittellinie bis zur Innenseite der Spitze. Zu kurz drückt, zu lang erleichtert das Herausrutschen.</li>
+<li><b>Abstand Ring → Randwulst</b> (B · Käfig, Ansatz am Ring): zu klein kann Haut einklemmen, zu groß erleichtert das Herausrutschen.</li>
+</ul>
+<p>Jeder Regler hat eine Skizze: den Mauszeiger auf das kleine Bild links neben dem Regler halten.</p>`],
+      ['fit', 'Passungstest', `
+<p>Der Passungstest druckt nur den Schlossbereich von Ring und Käfig. So lässt sich das Spiel in wenigen Minuten prüfen, bevor die großen Teile gedruckt werden.</p>
+<ol>
+<li>Das echte Schloss nachmessen (Messschieber) und unter „C · Schloss (Dummy)“ eintragen: Bolzen-Ø, Nasenbreite und -höhe, Drehnasen-Zone. Den Dummy in der 3D-Ansicht mit „Schloss“ einblenden und mit dem Schloss vergleichen.</li>
+<li>Unter „Export“ den Haken <b>Passungstest</b> setzen (das Raster springt auf 0,15 mm), dann Ring und Käfig exportieren.</li>
+<li>Drucken: Ring mit der ebenen Seite nach unten, Käfigteil kopfüber. Die Spiel-Werte sind eingraviert (S = Ring ↔ Käfig, B = Bohrung, N = Nocken).</li>
+<li>Zusammenstecken, Schloss einstecken, abschließen und wieder öffnen. Zu stramm: Spiel unter „E · Toleranzen“ in kleinen Schritten (z. B. 0,05 mm) erhöhen. Zu locker: verringern.</li>
+<li>Erst wenn alles passt: den Haken entfernen und Ring und Käfig komplett drucken, mit demselben Material und denselben Druckeinstellungen wie beim Test.</li>
+</ol>`],
+      ['print', 'Material & Druck', `
+<h3>Material</h3>
+<ul>
+<li>Kein gängiges Filament ist für den Dauerkontakt mit Haut und Schleimhaut geprüft, sofern der Hersteller das nicht ausdrücklich angibt. Möglichst naturfarbenes Material ohne Zusätze verwenden. Gefüllte Filamente (Glitzer, Holz, Metall, Carbon) vermeiden.</li>
+<li><b>PETG</b>: zäh und bruchfest, verträgt warmes Wasser besser als PLA.</li>
+<li><b>PLA</b>: leicht zu drucken, aber spröder; wird ab etwa 55 °C weich (nicht heiß reinigen, nicht in der Sonne liegen lassen).</li>
+<li><b>Harz</b> (SLA/DLP): sehr glatte Oberflächen. Unausgehärtetes Harz reizt die Haut: nur gründlich gewaschen und vollständig nachgehärtet verwenden, möglichst ein als hautverträglich ausgewiesenes Harz.</li>
+<li>Beim FDM-Druck bleiben Rillen zwischen den Schichten. Dort setzt sich Schmutz fest; glätten und gründlich reinigen.</li>
+</ul>
+<h3>Druck</h3>
+<ul>
+<li><b>Käfig</b> stehend auf der Spitze drucken. Dafür gibt es die „Druck-Auflage an der Spitze“ (B · Käfig, Spitze &amp; Kuppe); die Fenster kommen so meist ohne Stützen aus.</li>
+<li><b>Ring</b>: je nach Wölbung flach liegend, falls nötig mit (Baum-)Stützen. Die Lage im Slicer prüfen.</li>
+<li>Für Festigkeit am Schlosskasten 100 % Füllung oder viele Wände verwenden, Schichthöhe etwa 0,12–0,2 mm.</li>
+<li>Export-Raster 0,2–0,3 mm mit „Vereinfachen“ 0,01 mm reicht für den Druck meist aus. Feiner wird genauer, aber die Dateien werden größer.</li>
+<li>Bohrungen fallen beim Druck oft etwas enger aus. Deshalb zuerst den Passungstest machen.</li>
+</ul>`],
+      ['care', 'Nachbearbeitung & Pflege', `
+<ul>
+<li>Stützreste vollständig entfernen.</li>
+<li>Alle Kanten entgraten (Cutter, Feile) und glätten, z. B. mit Schleifpapier von grob nach fein (etwa 240 → 600 → 1000, nass). Innenseiten, Ringkante und Fensterränder besonders sorgfältig.</li>
+<li>Harzdrucke gründlich waschen und vollständig nachhärten.</li>
+<li>Reinigen mit lauwarmem Wasser und milder Seife, danach gut trocknen. Nicht heiß und nicht in der Spülmaschine (PLA verformt sich ab etwa 55 °C, PETG ab etwa 75 °C).</li>
+<li>Regelmäßig auf Risse prüfen, besonders am Schlosskasten, an der Bohrung und an dünnen Streben. Ein neuer Druck kostet wenig: beschädigte Teile ersetzen.</li>
+<li>Alkohol und scharfe Desinfektionsmittel meiden: Sie machen viele Kunststoffe auf Dauer spröde und rissig.</li>
+</ul>
+<p class="warn"><b>Ein FDM-Druck ist ein Verbrauchsteil.</b> In den Schichtrillen setzen sich Keime fest, die sich auch durch gründliches Reinigen nicht vollständig entfernen lassen; heiß desinfizieren geht wegen der niedrigen Erweichungstemperatur nicht. Mit der Zeit wird die Oberfläche rauer, nicht glatter. Bei regelmäßigem Tragen den Käfig daher regelmäßig neu drucken und <b>sofort ersetzen</b> bei Verfärbung, Geruch, rauer werdender Oberfläche oder Haarrissen.</p>
+<p>Für längeres Tragen eignet sich eine glatte, heißfeste Fertigung besser, z. B. die erzeugte STL bei einem Druckdienst in Metall oder geglättetem Nylon fertigen lassen, oder ein vollständig ausgehärteter Harzdruck. Beschichtungen (z. B. Epoxid) sind keine Lösung: Ihre Hautverträglichkeit ist meist unklar.</p>`],
+      ['about', 'Über', `
+<p><b>CageSmith</b> – parametrischer Generator für 3D-druckbare Käfige mit Ring. Alle Berechnungen laufen im Browser: Maße, Einstellungen und Modelle verlassen das Gerät nicht. Keine Cookies, kein Tracking. Die Sprachwahl und einige Bedienungs-Einstellungen merkt sich nur der Browser (localStorage).</p>
+<p>Freie Software unter der <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU GPL v3</a>, ohne jede Gewährleistung (Abschnitte 15 und 16 der Lizenz). Enthält three.js (MIT-Lizenz).</p>`],
+    ],
+    first: { text: 'Vor dem ersten Druck: Die Passung zuerst mit dem Passungstest prüfen und die Sicherheitshinweise lesen.', help: 'Hilfe & Sicherheit lesen', go: 'Weiter exportieren' },
+  },
+  en: {
+    title: 'Help & safety', close: 'Close',
+    tabs: [
+      ['safe', 'Safety & emergency', `
+<div class="warn"><b>Not a medical device. Use at your own risk.</b> CageSmith only creates 3D models. A part worn on the body can cause pressure marks, skin injuries, swelling or circulation problems if it does not fit properly.</div>
+<h3>Remove immediately if there is</h3>
+<ul><li>pain, numbness or tingling</li><li>cold, bluish or dark skin</li><li>strong swelling, pressure marks, broken skin</li><li>difficulty urinating</li></ul>
+<h3>Be prepared for an emergency</h3>
+<ul>
+<li>Always keep the key, or another way to open it quickly, within reach.</li>
+<li>Plastic can be cut open in an emergency. Find out beforehand which tool would do this safely on your print, and keep it ready.</li>
+<li>If swelling prevents removal: do not wait, get medical help (emergency department).</li>
+</ul>
+<h3>Start carefully</h3>
+<ul>
+<li>The <b>ring</b> is the most critical dimension: too tight restricts blood flow. Start a little larger.</li>
+<li>Start with short wearing times (e.g. one hour) and increase slowly. Do not wear it while sleeping, doing sports or travelling until the fit has been tested.</li>
+<li>Before every use, check for cracks, breaks, sharp edges and separating layers. Do not use damaged parts.</li>
+<li>Clean daily and check the skin.</li>
+<li>Only with consent: agree on the rules and a stop signal, and respect it at all times.</li>
+</ul>`],
+      ['measure', 'Taking measurements', `
+<p>Measure in a relaxed state at a comfortable room temperature, ideally several times on different days. Save the values as your own entry with “Measurements…”.</p>
+<h3>Ring (base setting “Ring diameter”)</h3>
+<ul>
+<li>Measure the circumference at the base, where the ring will sit (paper strip or tape measure, do not pull tight).</li>
+<li>Diameter = circumference ÷ 3.14. This value is the <b>inner dimension</b> of the ring.</li>
+<li>For an oval ring, override the base setting under “A · Ring” and set inner width and inner length separately.</li>
+</ul>
+<h3>Cage</h3>
+<ul>
+<li><b>Inner diameter (cage)</b>: your own diameter plus a little room. Too tight presses, too wide allows more movement.</li>
+<li><b>Inner length</b>: measured from the centre of the rim bead along the curved centre line to the inside of the tip. Too short presses, too long makes slipping out easier.</li>
+<li><b>Gap ring → rim bead</b> (B · Cage, attachment to the ring): too small can pinch skin, too large makes slipping out easier.</li>
+</ul>
+<p>Every setting has a sketch: hover over the small picture to the left of the setting.</p>`],
+      ['fit', 'Fit test', `
+<p>The fit test prints only the lock area of ring and cage. This lets you check the clearances in a few minutes before printing the large parts.</p>
+<ol>
+<li>Measure the real lock (calipers) and enter it under “C · Lock (dummy)”: bolt Ø, tab width and height, rotating-tab zone. Show the dummy in the 3D view with “Lock” and compare it with the lock.</li>
+<li>Under “Export”, tick <b>Fit test</b> (the grid switches to 0.15 mm), then export ring and cage.</li>
+<li>Print: ring with the flat side down, cage part upside down. The clearance values are engraved (S = ring ↔ cage, B = bore, N = cam).</li>
+<li>Fit the parts together, insert the lock, lock and unlock it. Too tight: increase the clearance under “E · Tolerances” in small steps (e.g. 0.05 mm). Too loose: reduce it.</li>
+<li>Only when everything fits: untick the box and print the complete ring and cage, with the same material and print settings as the test.</li>
+</ol>`],
+      ['print', 'Material & printing', `
+<h3>Material</h3>
+<ul>
+<li>No common filament has been tested for prolonged contact with skin and mucous membranes unless the manufacturer explicitly says so. Prefer natural-coloured material without additives. Avoid filled filaments (glitter, wood, metal, carbon).</li>
+<li><b>PETG</b>: tough and break-resistant, copes with warm water better than PLA.</li>
+<li><b>PLA</b>: easy to print but more brittle; softens from about 55 °C (do not clean with hot water, do not leave it in the sun).</li>
+<li><b>Resin</b> (SLA/DLP): very smooth surfaces. Uncured resin irritates the skin: only use it thoroughly washed and fully post-cured, preferably a resin declared as skin-safe.</li>
+<li>FDM printing leaves grooves between the layers. Dirt collects there; smooth the surface and clean thoroughly.</li>
+</ul>
+<h3>Printing</h3>
+<ul>
+<li>Print the <b>cage</b> standing on its tip. The “Print pad at the tip” (B · Cage, tip &amp; dome) is made for this; the windows then usually need no supports.</li>
+<li><b>Ring</b>: lying flat depending on its curvature, with (tree) supports if needed. Check the orientation in the slicer.</li>
+<li>For strength at the lock housing use 100 % infill or many walls, layer height about 0.12–0.2 mm.</li>
+<li>An export grid of 0.2–0.3 mm with “Simplify” 0.01 mm is usually enough for printing. Finer is more accurate, but the files get larger.</li>
+<li>Holes often print slightly tighter. That is why the fit test comes first.</li>
+</ul>`],
+      ['care', 'Finishing & care', `
+<ul>
+<li>Remove all support remains.</li>
+<li>Deburr all edges (knife, file) and smooth them, e.g. with sandpaper from coarse to fine (about 240 → 600 → 1000, wet). Take particular care with the insides, the ring edge and the window edges.</li>
+<li>Wash resin prints thoroughly and post-cure them completely.</li>
+<li>Clean with lukewarm water and mild soap, then dry well. No hot water and no dishwasher (PLA deforms from about 55 °C, PETG from about 75 °C).</li>
+<li>Check regularly for cracks, especially at the lock housing, the bore and thin bars. A new print costs little: replace damaged parts.</li>
+<li>Avoid alcohol and harsh disinfectants: over time they make many plastics brittle and cracked.</li>
+</ul>
+<p class="warn"><b>An FDM print is a consumable.</b> Germs settle in the layer grooves and cannot be removed completely even by thorough cleaning; heat disinfection is not possible because of the low softening temperature. Over time the surface becomes rougher, not smoother. If you wear it regularly, reprint the cage regularly and <b>replace it immediately</b> if it discolours, smells, gets rougher or shows hairline cracks.</p>
+<p>For longer wear, a smooth, heat-resistant production is better suited, e.g. having the generated STL made by a printing service in metal or smoothed nylon, or a fully cured resin print. Coatings (e.g. epoxy) are not a solution: their skin compatibility is usually unclear.</p>`],
+      ['about', 'About', `
+<p><b>CageSmith</b> – parametric generator for 3D-printable cages with ring. All calculations run in the browser: measurements, settings and models do not leave the device. No cookies, no tracking. The language choice and some interface settings are only remembered by the browser (localStorage).</p>
+<p>Free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU GPL v3</a>, without any warranty (sections 15 and 16 of the licence). Includes three.js (MIT licence).</p>`],
+    ],
+    first: { text: 'Before the first print: check the fit with the fit test first and read the safety notes.', help: 'Read help & safety', go: 'Continue export' },
+  },
+};
+const helpL = () => HELP[I18N.lang] || HELP.de;
+/* ---- Versionshinweise (v7.14) ----
+   Bei jedem Release oben in RELNOTES einen Eintrag ergänzen und APP_VER anpassen (build.ps1 bricht ab, wenn beides nicht zur README-Version passt).
+   Punkte mit 1 dahinter ändern Form oder Passung bestehender Einstellungen: Dafür gibt es eine Warnung – beim ersten Öffnen der neuen Version
+   (wer CageSmith schon benutzt hat) und beim Laden einer Einstellungsdatei aus einer älteren Version (Dateien tragen seit v7.14 "_ver"). */
+const APP_VER = '7.14';
+const RN_BASE = '7.11';                 // letzte Version ohne gemerkte Versionsnummer: bisherige Nutzer gelten als auf diesem Stand
+const RELNOTES = [
+  { v: '7.14', d: '2026-12-22',
+    de: [['Externes Schloss: statt des Einsteckschlosses eine durchgehende Bohrung für den Bügel eines Vorhängeschlosses („Bügel-Ø“, „Bohrung höher“). Beim Einschalten werden passende Werte angeboten.'],
+         ['Fenster: Die Querringe laufen jetzt in allen Spalten durchgehend um. Zu kurze Fenster enden mit einer sauberen Kante, neuer Regler „Mindest-Fensterlänge“. Käfige mit starker Biegung sehen dadurch anders aus.', 1],
+         ['Flacher Ring: Die Schlosshöhe stellt sich automatisch ein (Schloss 0,6 mm über dem Ring), darunter füllt ein Sockel den Raum. Das Innenmaß bei „Drehung“ des Profils ist korrigiert.', 1],
+         ['Längsstreben ab 1.'],
+         ['Gespeicherte Dateien tragen Datum und Uhrzeit im Namen.'],
+         ['Diese Versionshinweise (auch unter Hilfe & Sicherheit → Neuigkeiten).']],
+    en: [['External lock: instead of the built-in lock, a through bore for the shackle of a padlock (“Shackle Ø”, “Raise bore”). Suitable values are offered when switching it on.'],
+         ['Windows: the cross rings now run all the way round in every column. Windows that would get too short end with a clean edge, new slider “Minimum window length”. Cages with a strong bend look different as a result.', 1],
+         ['Flat ring: the lock height is set automatically (lock 0.6 mm above the ring), a base fills the space below. The inner size with profile “rotation” has been corrected.', 1],
+         ['Longitudinal bars from 1.'],
+         ['Saved files carry date and time in their name.'],
+         ['These release notes (also under Help & safety → What’s new).']] },
+  { v: '7.13', d: '2026-12-22',
+    de: [['Flaches Ringprofil als Alternative zum Rundrohr (Höhe, Breite, Radius, Wölbung, Drehung).']],
+    en: [['Flat ring profile as an alternative to the round tube (height, width, radius, curvature, rotation).']] },
+  { v: '7.12', d: '2026-12-21',
+    de: [['Sprache Deutsch / Englisch (oben rechts).'], ['Fenster „Hilfe & Sicherheit“ mit Sicherheitshinweisen, Maße nehmen, Passungstest, Druck und Pflege.']],
+    en: [['Language German / English (top right).'], ['“Help & safety” window with safety notes, taking measurements, fit test, printing and care.']] },
+];
+const RN_T = {
+  de: { tab: 'Neuigkeiten', head: (v) => 'Neu in CageSmith v' + v, ok: 'OK',
+        warn: '⚠ = geänderte Form oder Passung. Ring und Käfig nicht aus verschiedenen Versionen mischen: beide mit derselben Version erzeugen und vor dem Tragen die Passung prüfen (Passungstest).',
+        file: (v) => 'Diese Einstellungen stammen aus ' + (v ? 'v' + v : 'einer älteren Version') + '. Seitdem rechnet CageSmith einzelne Formen anders:' },
+  en: { tab: 'What’s new', head: (v) => 'New in CageSmith v' + v, ok: 'OK',
+        warn: '⚠ = changed shape or fit. Do not mix ring and cage from different versions: generate both with the same version and check the fit before wearing (fit test).',
+        file: (v) => 'These settings come from ' + (v ? 'v' + v : 'an older version') + '. Since then CageSmith calculates some shapes differently:' },
+};
+const rnT = () => RN_T[I18N.lang] || RN_T.de;
+const verLt = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p < q; } return false; };
+const rnAfter = (from) => RELNOTES.filter(r => !from || verLt(from, r.v));
+const rnGeo = (from) => rnAfter(from).some(r => r.de.some(x => x[1]));
+function rnHTML(from, onlyGeo) {                                 // Einträge neuer als from (null = alle); Texte sind eigene, kein Fremdinhalt
+  const L = RN_T[I18N.lang] ? I18N.lang : 'de';
+  return rnAfter(from).map(r => { const it = (r[L] || r.de).filter(x => !onlyGeo || x[1]); if (!it.length) return '';
+    return '<p style="margin:8px 0 2px"><b>v' + r.v + '</b> <span style="color:#888">(' + r.d + ')</span></p><ul style="margin:0 0 4px;padding-left:20px">'
+      + it.map(x => '<li>' + (x[1] ? '<b>⚠</b> ' : '') + x[0] + '</li>').join('') + '</ul>'; }).join('');
+}
+function rnBox(head, body, warn) {
+  const bg = document.createElement('div'); bg.setAttribute('translate', 'no');
+  bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:99999;display:flex;align-items:center;justify-content:center';
+  bg.innerHTML = '<div style="background:#fff;padding:16px 18px;border-radius:8px;box-shadow:0 6px 30px rgba(0,0,0,.3);max-width:520px;max-height:80vh;overflow:auto;font:14px/1.45 system-ui">'
+    + '<div style="font-weight:600;margin-bottom:4px"></div><div>' + body + '</div>'
+    + (warn ? '<p data-w="1" style="margin:10px 0 0;padding:6px 8px;border-radius:6px;background:#fff4d6;border:1px solid #e8c766;color:#5a4410"></p>' : '')
+    + '<div style="text-align:right;margin-top:12px"><button data-a="ok" class="primary"></button></div></div>';
+  bg.firstChild.firstChild.textContent = head;
+  if (warn) bg.querySelector('[data-w]').textContent = warn;
+  const b = bg.querySelector('[data-a="ok"]'); b.textContent = rnT().ok;
+  const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter') close(); };
+  bg.addEventListener('click', (e) => { if (e.target === bg || e.target === b) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(bg); b.focus();
+}
+/* beim Start: neue Version seit dem letzten Besuch? (Erstbesucher sehen nichts) */
+function rnOnStart() {
+  let seen = null, used = false;
+  try {
+    seen = localStorage.getItem('cagesmithVer');
+    used = !!(localStorage.getItem('cagesmithLang') || localStorage.getItem('cagesmithExportHint') || localStorage.getItem('stlgen3dm'));
+    localStorage.setItem('cagesmithVer', APP_VER);
+  } catch (e) { return; }
+  if (!seen) { if (!used) return; seen = RN_BASE; }
+  if (!verLt(seen, APP_VER)) return;
+  rnBox(rnT().head(APP_VER), rnHTML(seen), rnGeo(seen) ? rnT().warn : '');
+}
+function helpOpen(tab) {
+  const H = helpL(), dlg = $('#helpDlg');
+  $('#helpTitle').textContent = H.title; $('#helpX').title = H.close;
+  const tabs = H.tabs.slice(); tabs.splice(tabs.length - 1, 0, ['news', rnT().tab, '']);
+  $('#helpTabs').innerHTML = tabs.map(x => `<button type="button" data-t="${x[0]}">${x[1]}</button>`).join('');
+  const show = (id) => {
+    const x = tabs.find(x => x[0] === id) || tabs[0];
+    $('#helpTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === x[0]));
+    $('#helpBody').innerHTML = x[0] === 'news' ? rnHTML(null) + '<p class="warn">' + rnT().warn + '</p>' : x[2]; $('#helpBody').scrollTop = 0;
+    if (x[0] === 'about') { const o = $('#helpOnline'); if (o) { $('#helpBody').appendChild(o); o.style.display = ''; } }
+  };
+  $('#helpTabs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => show(b.dataset.t)));
+  show(tab || 'safe');
+  dlg.style.display = 'flex';
+}
+function helpClose() { const o = $('#helpOnline'); if (o) { o.style.display = 'none'; document.body.appendChild(o); } $('#helpDlg').style.display = 'none'; }
+$('#helpBtn').addEventListener('click', () => helpOpen());
+$('#helpX').addEventListener('click', helpClose);
+$('#helpDlg').addEventListener('click', (e) => { if (e.target.id === 'helpDlg') helpClose(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#helpDlg').style.display === 'flex') helpClose(); });
+/* einmaliger Hinweis vor dem ersten STL-Export (nicht beim Passungstest); gemerkt im Browser */
+function firstExportHint() {
+  let seen = false; try { seen = !!localStorage.getItem('cagesmithExportHint'); } catch (e) { }
+  if (seen || +params.fitTest) return Promise.resolve(true);
+  try { localStorage.setItem('cagesmithExportHint', '1'); } catch (e) { }
+  const F = helpL().first;
+  return new Promise((res) => {
+    const bg = document.createElement('div'); bg.setAttribute('translate', 'no');
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:99999;display:flex;align-items:center;justify-content:center';
+    bg.innerHTML = '<div style="background:#fff;padding:16px 18px;border-radius:8px;box-shadow:0 6px 30px rgba(0,0,0,.3);max-width:440px;font:14px/1.45 system-ui"><div style="margin-bottom:12px"></div><div style="text-align:right;display:flex;gap:6px;justify-content:flex-end"><button data-a="h"></button><button data-a="g" class="primary"></button></div></div>';
+    bg.firstChild.firstChild.textContent = '⚠ ' + F.text;
+    bg.querySelector('[data-a="h"]').textContent = F.help; bg.querySelector('[data-a="g"]').textContent = F.go;
+    bg.addEventListener('click', (e) => { const a = e.target.dataset && e.target.dataset.a; if (!a) return; bg.remove(); if (a === 'h') { helpOpen('fit'); res(false); } else res(true); });
+    document.body.appendChild(bg); bg.querySelector('[data-a="g"]').focus();
+  });
+}
+(function restoreLang() {
+  const s = I18N.takeStash(); if (!s || !s.p) return;
+  try {
+    for (const [kind, u, d, ref, val] of [['um', s.umU, s.umD, s.umRef, s.um], ['cv', s.cvU, s.cvD, s.cvRef, s.cv]]) {
+      const K = KINDS[kind]; if (Array.isArray(u)) K.user = u; K.dirty = !!d;
+      K.ref = (ref && entryByValue(kind, ref)) || K.factory[0];
+      fillSel(kind, val);
+    }
+    params = Object.assign({}, DEF, s.p);
+    const fc = $('#fitChk'); if (fc) fc.checked = !!+params.fitTest;
+    syncUI(); applyUi(s.ui); schedulePreview(true);
+  } catch (e) { console.warn('Sprachwechsel: Zustand nicht übernommen', e); }
+})();
+rnOnStart();                                             // Versionshinweise nach einem Update
+
 </script>
-<!-- ===== Öffentliche Fassung: Kopfzeile, Über/Sicherheit/Datenschutz, Versionshinweis (eingesetzt von release/build.ps1) ===== -->
+<!-- ===== Öffentliche Fassung: Kopfzeile, Online-Teil von „Hilfe & Sicherheit → Über“, Versionshinweis (eingesetzt von release/build.ps1) ===== -->
 <style>
 #pubBar{font-size:12px;color:var(--muted);margin:-2px 0 8px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 #pubBar a{color:var(--acc2);text-decoration:none}#pubBar a:hover{text-decoration:underline}
-#pubBar button{font-size:12px;padding:1px 8px}
 #pubNote{display:none;font-size:12px;line-height:1.35;margin:0 0 8px;padding:6px 8px;border-radius:6px;background:#fff4d6;border:1px solid #e8c766;color:#5a4410}
 #pubNote.neu{background:#ffe3d6;border-color:#e09a6e;color:#6b2a0b}
 #pubNote a{color:inherit;font-weight:600}
-#pubDlg{position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center}
-#pubDlg.offen{display:flex}
-#pubDlg .box{background:#fff;max-width:640px;width:calc(100% - 32px);max-height:calc(100% - 32px);overflow:auto;padding:16px 20px;border-radius:10px;box-shadow:0 8px 40px rgba(0,0,0,.35);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2328}
-#pubDlg h2{font-size:17px;margin:0 0 6px}#pubDlg h3{font-size:14px;margin:14px 0 4px}
-#pubDlg ul{margin:4px 0;padding-left:20px}#pubDlg p{margin:4px 0}
-#pubDlg .warn{background:#fdecea;border:1px solid #e6a39b;border-radius:6px;padding:8px 10px;margin:8px 0}
-#pubDlg .zu{text-align:right;margin-top:12px}
+#helpOnline{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
 </style>
-<div id="pubDlg" role="dialog" aria-modal="true" aria-labelledby="pubDlgT"><div class="box">
-  <h2 id="pubDlgT">CageSmith v7.11</h2>
-  <p>Parametrischer Generator für 3D-druckbare Käfige mit Ring (parametric chastity cage generator for 3D printing). Alle Berechnungen laufen in Ihrem Browser.</p>
-  <div class="warn"><b>Kein Medizinprodukt. Nutzung auf eigene Gefahr.</b> Ein am Körper getragenes Teil kann bei falscher Passung Druckstellen, Hautverletzungen oder Durchblutungsstörungen verursachen.</div>
-  <h3>Sicherheit</h3>
-  <ul>
-    <li>Passung zuerst mit dem <b>Passungstest</b> (Export) prüfen, erst dann Ring und Käfig drucken.</li>
-    <li>Nur glatte, körperverträgliche Materialien verwenden. Stützreste entfernen, Kanten entgraten und glätten, regelmäßig reinigen.</li>
-    <li>Mit kurzer Tragedauer beginnen. Bei Schmerzen, Taubheit, Kälte, Verfärbung oder Schwellung <b>sofort abnehmen</b>.</li>
-    <li>Schlüssel bzw. eine Möglichkeit zum schnellen Öffnen immer griffbereit halten. Nicht beim Sport, im Schlaf oder über lange Zeit tragen, bevor die Passung erprobt ist.</li>
-    <li>Gedruckte Teile können brechen oder scharfkantig splittern. Vor jeder Nutzung auf Risse prüfen.</li>
-  </ul>
-  <h3>Haftung und Lizenz</h3>
-  <p>Freie Software unter der <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU GPL v3</a>, ohne jede Gewährleistung (Abschnitte 15 und 16 der Lizenz). Enthält three.js (MIT-Lizenz).</p>
-  <h3>Datenschutz</h3>
-  <ul>
-    <li>Die Seite wird von GitHub Pages ausgeliefert. GitHub verarbeitet dabei technisch notwendige Daten wie Ihre IP-Adresse (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">Datenschutzerklärung von GitHub</a>).</li>
-    <li>Keine Cookies, kein Tracking, keine Werbung. Maße, Einstellungen und Modelle verlassen Ihr Gerät nicht. Einige Bedienungs-Einstellungen merkt sich nur Ihr Browser (localStorage).</li>
-    <li>Eine heruntergeladene Kopie fragt beim Öffnen einmal die aktuelle Versionsnummer bei GitHub ab.</li>
-  </ul>
-  <h3>Feedback</h3>
-  <p>Fehler und Wünsche bitte über <span class="pubIssues">die Issues des Projekts</span> melden.</p>
-  <div class="zu"><button id="pubZu" class="primary">Schließen</button></div>
-</div></div>
 <script>
 (() => {
-  const NAME = 'CageSmith', VERSION = '7.11', DATUM = '21.12.2026';
+  const NAME = 'CageSmith', VERSION = '7.14', DATUM = '22.12.2026';
   const HOST = 'cagesmith3d.github.io', PAGES = 'https://cagesmith3d.github.io/cagesmith/', REPO = 'https://github.com/cagesmith3d/cagesmith', UNTERSTUETZEN = '';
+  const EN = typeof I18N !== 'undefined' && I18N.en;
+  const T = EN ? {
+    support: '☕ Support', src: 'Source code and feedback', issues: 'issues on GitHub', privacy: 'Privacy',
+    p1: 'The page is served by GitHub Pages. GitHub processes technically necessary data such as your IP address',
+    p1l: 'GitHub privacy statement',
+    p2: 'A downloaded copy asks GitHub once for the current version number when it is opened.',
+    fb: 'Please report bugs and wishes via the',
+    local: (v, d, o) => 'Local copy v' + v + ' of ' + d + '.' + (o ? ' The maintained version runs at ' + o + '.' : ''),
+    newer: (n, v, o) => '<b>New version v' + n + ' available</b> (this copy: v' + v + '). ' + o.replace('">', '">Open online: '),
+  } : {
+    support: '☕ Unterstützen', src: 'Quelltext und Feedback', issues: 'Issues auf GitHub', privacy: 'Datenschutz',
+    p1: 'Die Seite wird von GitHub Pages ausgeliefert. GitHub verarbeitet dabei technisch notwendige Daten wie die IP-Adresse',
+    p1l: 'Datenschutzerklärung von GitHub',
+    p2: 'Eine heruntergeladene Kopie fragt beim Öffnen einmal die aktuelle Versionsnummer bei GitHub ab.',
+    fb: 'Fehler und Wünsche bitte über die',
+    local: (v, d, o) => 'Lokale Kopie v' + v + ' vom ' + d + '.' + (o ? ' Die gepflegte Version läuft unter ' + o + '.' : ''),
+    newer: (n, v, o) => '<b>Neue Version v' + n + ' verfügbar</b> (diese Kopie: v' + v + '). ' + o.replace('">', '">Online öffnen: '),
+  };
   const $p = (s) => document.querySelector(s);
   const h1 = $p('#side h1'); if (!h1) return;
   const el = (tag, attrs, text) => { const e = document.createElement(tag); Object.assign(e, attrs || {}); if (text != null) e.textContent = text; return e; };
   const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener' }, text);
 
   // Kopfzeile unter der Überschrift
-  const bar = el('div', { id: 'pubBar' });
+  const bar = el('div', { id: 'pubBar' }); bar.setAttribute('translate', 'no');
   bar.append(el('span', {}, 'v' + VERSION));
   if (REPO) { bar.append(link(REPO, 'GitHub')); bar.append(link(REPO + '/issues', 'Feedback')); }
-  const ueber = el('button', { type: 'button', title: 'Über, Sicherheit, Datenschutz' }, 'Über / Sicherheit');
-  bar.append(ueber);
-  if (UNTERSTUETZEN) bar.append(link(UNTERSTUETZEN, '☕ Unterstützen'));
-  const note = el('div', { id: 'pubNote' });
+  if (UNTERSTUETZEN) bar.append(link(UNTERSTUETZEN, T.support));
+  const note = el('div', { id: 'pubNote' }); note.setAttribute('translate', 'no');
   h1.after(bar, note);
 
-  // Dialog
-  const dlg = $p('#pubDlg');
-  if (REPO) dlg.querySelectorAll('.pubIssues').forEach(s => s.replaceWith(link(REPO + '/issues', 'die Issues auf GitHub')));
-  const auf = () => dlg.classList.add('offen'), zu = () => dlg.classList.remove('offen');
-  ueber.addEventListener('click', auf); $p('#pubZu').addEventListener('click', zu);
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) zu(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') zu(); });
+  // Online-Teil für „Hilfe & Sicherheit → Über“ (der Generator hängt #helpOnline beim Öffnen des Reiters ein)
+  const on = el('div', { id: 'helpOnline' }); on.style.display = 'none'; on.setAttribute('translate', 'no');
+  const p = (...kids) => { const e = el('p'); e.append(...kids); return e; };
+  on.append(p(el('b', {}, NAME + ' v' + VERSION), ' (' + DATUM + ')'));
+  if (REPO) on.append(p(T.src + ': ', link(REPO, REPO.replace(/^https:\/\//, ''))));
+  on.append(el('h3', {}, T.privacy));
+  const ul = el('ul'); const li = (...k) => { const e = el('li'); e.append(...k); ul.append(e); };
+  li(T.p1 + ' (', link('https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement', T.p1l), ').');
+  li(T.p2);
+  on.append(ul);
+  if (REPO) on.append(p(T.fb + ' ', link(REPO + '/issues', T.issues), EN ? '.' : ' melden.'));
+  document.body.appendChild(on);
 
   // Lokale Kopie? Hinweis und einmalige Versionsabfrage (blockiert nichts)
   if (!HOST || location.hostname.toLowerCase() === HOST) return;
   const zeige = (html, neu) => { note.innerHTML = html; note.classList.toggle('neu', !!neu); note.style.display = 'block'; };
   const orig = PAGES ? '<a href="' + PAGES + '" target="_blank" rel="noopener">' + PAGES.replace(/^https:\/\//, '').replace(/\/$/, '') + '</a>' : '';
-  zeige('Lokale Kopie v' + VERSION + ' vom ' + DATUM + '.' + (orig ? ' Die gepflegte Version läuft unter ' + orig + '.' : ''));
+  zeige(T.local(VERSION, DATUM, orig));
   const zahl = (v) => String(v).replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
   const neuer = (a, b) => { const x = zahl(a), y = zahl(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
   if (!PAGES || !window.fetch) return;
@@ -3259,7 +4452,7 @@ fillSel('um', 'f:std'); fillSel('cv', 'f:std'); wireVarEditor();
   if (ctl) setTimeout(() => ctl.abort(), 8000);
   fetch(PAGES + 'version.json', { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
     .then(r => r.ok ? r.json() : null)
-    .then(j => { if (j && j.version && neuer(j.version, VERSION)) zeige('<b>Neue Version v' + String(j.version).replace(/[^0-9.]/g, '') + ' verfügbar</b> (diese Kopie: v' + VERSION + '). ' + orig.replace('">', '">Online öffnen: '), true); })
+    .then(j => { if (j && j.version && neuer(j.version, VERSION)) zeige(T.newer(String(j.version).replace(/[^0-9.]/g, ''), VERSION, orig), true); })
     .catch(() => {});
 })();
 </script>
