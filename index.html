@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
+<!-- Erzeugt aus src/ mit bauen.cmd – nicht direkt bearbeiten. -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,6 +27,7 @@ html,body{margin:0;height:100%;background:var(--bg)}
 #app{display:grid;grid-template-columns:370px 1fr;height:100vh}
 #side{border-right:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:12px 14px 40px}
 #side h1{font-size:16px;margin:2px 0 2px}
+#zurStart{float:left;font-size:12px;line-height:26px;color:var(--acc2);text-decoration:none}#zurStart:hover{text-decoration:underline}
 #topBtns{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin:0 0 2px}
 #helpBtn{padding:3px 8px;font-size:12px;border-color:var(--acc);color:var(--acc);font-weight:600}
 #langSw{display:flex}#langSw button{padding:2px 6px;font-size:11px;border-radius:0;margin-left:-1px}
@@ -34,6 +36,9 @@ html,body{margin:0;height:100%;background:var(--bg)}
 #side .sub{color:var(--muted);font-size:12px;margin-bottom:10px}
 .row{display:flex;gap:8px;align-items:center;margin:6px 0}
 .row label{flex:1;font-size:12.5px}
+.row:has(.zeichen){flex-wrap:wrap}.zeichen{width:100%;display:flex;gap:4px;justify-content:flex-end}.zeichen button{padding:1px 7px;font-size:13px}
+.row select{min-width:0;max-width:170px}
+.row input.txt{width:150px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
 select,button,input[type=number]{font:inherit;font-size:12.5px}
 select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
 button{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
@@ -111,6 +116,7 @@ details.sub[open]{border-left-color:var(--acc2)}
 #v3d canvas{display:block;width:100%;height:100%}
 #v3dtools{position:absolute;left:10px;top:10px;background:rgba(255,255,255,.88);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;max-width:290px}
 #v3dtools .row{margin:3px 0}
+#designFarben input[type=color]{width:34px;height:22px;padding:1px;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:pointer}#designFarben select{width:112px}
 #v3dtools input[type=range]{width:110px;accent-color:var(--acc)}
 #stats{position:absolute;right:10px;bottom:10px;background:rgba(255,255,255,.88);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:11.5px;line-height:1.45;font-variant-numeric:tabular-nums}
 #hint{position:absolute;left:10px;bottom:10px;font-size:11px;color:var(--muted)}
@@ -195,6 +201,7 @@ details.grp.base>summary::after{content:""}
         <button id="veApply" class="primary">Anwenden</button></div>
       <div id="veRo" class="veInfo">Ab Werk (fest in der HTML) – nur lesbar. „Als Kopie bearbeiten“ legt einen eigenen Eintrag an.</div>
       <div class="veBtns"><button id="veTake">Werte aus aktuellen Einstellungen übernehmen</button><button id="veKeepUser">Standard-Haken</button><button id="veKeepNone">Alle Haken aus</button></div>
+      <label class="veInfo" id="veTxtRow" title="Speichert Text, Schriftart (erhaben/vertieft) und Schriftmaße mit diesem Nutzermaß, auch in der Nutzermaß-Datei. Ohne Haken bleibt der Text aus der Datei heraus."><input type="checkbox" id="veTxt"> Beschriftung mitspeichern <span id="veTxtNow" translate="no"></span></label>
       <div class="veInfo" id="veHelp"></div>
       <div id="veTable"></div>
     </div>
@@ -224,6 +231,9 @@ details.grp.base>summary::after{content:""}
         <select id="expRes"><option value="0.4">0,40 mm (schnell)</option><option value="0.3" selected>0,30 mm</option><option value="0.2">0,20 mm (fein)</option><option value="0.15">0,15 mm (sehr fein)</option><option value="0.1">0,10 mm (Passungstest)</option></select></div>
       <div class="row"><label for="expSimp" title="Verringert die Dreiecksanzahl (Dateigröße), ohne die Form über die angegebene Abweichung hinaus zu verändern">Vereinfachen (max. Abweichung)</label>
         <select id="expSimp"><option value="0">aus</option><option value="0.005">0,005 mm</option><option value="0.01" selected>0,01 mm</option><option value="0.02">0,02 mm</option><option value="0.05">0,05 mm (grob)</option></select></div>
+      <div class="row"><label for="expFmt">Dateiformat</label>
+        <select id="expFmt"><option value="stl" selected>STL (ohne Farbe)</option><option value="3mf">3MF (mit Farben)</option></select></div>
+      <div class="note" id="expFarbe" style="display:none">Die Schrift ist schon eingefärbt und liegt auf Filament 2. Es gelten die Farben der Designvorschau (3D-Ansicht).</div>
       <div class="row"><label class="chk" style="margin:0" title="Erzeugt nur den Schlossbereich (Ring- und Hüllenteil) zum schnellen Probedruck der Passung; setzt das Raster auf 0,15 mm. Ring unten eben, Käfig oben eben (kopfüber drucken), Spiel-Werte dort eingraviert."><input type="checkbox" id="fitChk"> Passungstest (nur Schlossbereich)</label></div>
       <div class="exp">
         <button class="primary" data-exp="ring">Ring (STL)</button>
@@ -257,6 +267,8 @@ details.grp.base>summary::after{content:""}
           <div class="row"><label>Explosion</label><input type="range" id="explode" min="0" max="40" step="1" value="0"></div>
           <div class="row"><label>Schnitt</label><select id="clipMode"><option value="none">aus</option><option value="y">Y-Ebene (XZ)</option><option value="x">X-Ebene (YZ)</option><option value="z">Z-Ebene (XY)</option></select></div>
           <div class="row"><label>Lage</label><input type="range" id="clipPos" min="-80" max="60" step="0.5" value="0"><span id="clipVal" style="width:34px;text-align:right">0</span></div>
+          <div class="row"><label class="chk" style="margin:0" title="Weiches Licht, Schatten, Farben und Materialien. Die Farben gelten auch für den 3MF-Export."><input type="checkbox" id="design"> Designvorschau</label></div>
+          <div id="designFarben" style="display:none"></div>
           <div class="row"><button id="resetCam">Ansicht zurücksetzen</button></div>
           <div class="row"><button id="sm3d" title="SpaceMouse o. ä. über WebHID (Chrome/Edge)">🕹 3D-Maus verbinden</button><input type="range" id="smSens" min="-4" max="4" step="1" value="0" title="Empfindlichkeit 3D-Maus" style="width:60px"></div>
           <details id="smOpt"><summary>3D-Maus: Richtungen umkehren</summary>
@@ -288,7 +300,7 @@ details.grp.base>summary::after{content:""}
 <script id="wsrc" type="text/plain">
 'use strict';
 /* ===== Geometrie-Kern (läuft im Web Worker) =====
-   Koordinaten wie Referenzmodell: X längs (Schloss vorne ~0, Spitze -X), Y quer, Z hoch. Einheit mm.
+   Koordinaten: X längs, Y quer, Z hoch, Einheit mm. P = Parameter der Oberfläche, D = daraus abgeleitete Maße (derive).
    Alle Teile sind Signed Distance Functions (negativ = innen). Vernetzung: Dual Contouring. */
 let P = null, D = {};
 const PI = Math.PI;
@@ -312,6 +324,9 @@ function sdEll(x, y, a, b) {
   const k0 = Math.hypot(x / a, y / b), k1 = Math.hypot(x / (a * a), y / (b * b));
   return k1 > 1e-12 ? k0 * (k0 - 1) / k1 : -Math.min(a, b);
 }
+/* Bounding Box [x0,y0,z0,x1,y1,z1]: leer anlegen, um Kugel (Punkt, Radius) erweitern */
+function bbNew() { return [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; }
+function bbAdd(b, x, y, z, r) { b[0] = Math.min(b[0], x - r); b[1] = Math.min(b[1], y - r); b[2] = Math.min(b[2], z - r); b[3] = Math.max(b[3], x + r); b[4] = Math.max(b[4], y + r); b[5] = Math.max(b[5], z + r); }
 
 /* ---------- Ring: Mittellinie (abgerundetes Rechteck) + Wölbung in Y und X (Parabeln, keine Singularitäten) ---------- */
 function ringZc(x, y) { const u = clamp(x - D.ringCX, -D.xSide, D.xSide), w = clamp(y, -D.ySide, D.ySide); return P.rZ0 + D.kY * w * w + D.kX * u * u; }
@@ -624,7 +639,8 @@ function derive(p) {
   // Kompatible Hilfsgrößen
   d.kR = d.bR; d.tBack = d.bR; d.xF = d.bR; d.tH = d.bH;
   d.hOff = P.tTongue + P.hWallMin;
-  d.hFront = d.xF + d.hOff;                                 // Hülle vorn
+  d.hFront0 = d.xF + d.hOff;                                // Hülle vorn ohne Verstärkung – daran richtet sich der Ring, er bleibt also gleich
+  d.hFront = d.hFront0 + Math.max(0, +P.hFrontX || 0);      // Hülle vorn
   d.hCore = d.bR + P.tTongue + P.hWallMin;                  // Hülle hinten
   d.hBack = Math.max(P.hBack, d.hCore);
   d.hTop = Math.max(P.hTop, d.bH + P.tTongue + P.hWallMin);
@@ -720,6 +736,13 @@ function derive(p) {
   const nLow = clamp(Math.round(P.cLowN || 0), 0, d.nBars), ranks = [];
   for (let c = 0; c < d.nBars; c++) { let a = d.phase + (c + 0.5) * d.sector - PI; a = Math.atan2(Math.sin(a), Math.cos(a)); ranks.push([Math.abs(a) + (a < 0 ? 1e-6 : 0), c]); }
   ranks.sort((x, y) => x[0] - y[0]); d.lowCols = new Array(d.nBars).fill(0); for (let i = 0; i < nLow; i++) d.lowCols[ranks[i][1]] = 1;
+  // Fensteraufteilung cWinMode: 0 = gleiche Anzahl rundum, 1 = untere Hälfte (Spaltenmitte unterhalb der Seitenlinie) mit eigener Anzahl, 2 = etwa gleich hohe Fenster (colU, siehe unten)
+  d.cells = Math.max(1, Math.round(P.cRingsN) + 1); d.colCells = new Array(d.nBars).fill(d.cells);
+  if (+P.cWinMode === 1 && (P.cWinOn == null || +P.cWinOn)) {
+    const half = ranks.filter(q => q[0] < PI / 2 - 1e-3);
+    for (const q of half) d.colCells[q[1]] = Math.max(1, Math.round(+P.cRingsLow || 0) + 1);
+    if (!half.length) d.warn.push('Keine Fensterspalte liegt ganz in der unteren Hälfte – mehr Längsstreben oder Strebendrehung ändern');
+  }
   // Kuppe: Bogenlänge bis zur Öffnung
   d.dMer = (d.Rm1 + d.domeA) / 2;                       // mittlerer Meridianradius
   const rh = d.holeR > 0 ? d.holeR + P.fWall + 0.6 : 0;        // unabhängig von Trichter an/aus
@@ -747,17 +770,50 @@ function derive(p) {
   if (warnBend) d.warn.push(warnBend);
   d.Li = d.L - D.tRm + d.tipIn;
   if (clampedLi) d.warn.push('Innenlänge mind. ' + d.Li.toFixed(1) + ' mm bei dieser Neigung/Kuppe (kürzer: Kuppe flacher oder Neigung kleiner)');
-  // Einheitliche Fensterzahl für alle Spalten => Querstreben laufen als durchgehende Ringe um.
+  // Gleiche Fensterzahl für alle Spalten (bzw. je Hälfte, siehe colCells) => Querstreben laufen als durchgehende Ringe um.
   // Die Ringzahl wird nie reduziert: wo die Wand kurz ist (Innenseite der Biegung), werden die Fenster kürzer (zu kurze schließt nur die Mindest-Fensterlänge).
-  { d.cells = Math.max(1, Math.round(P.cRingsN) + 1);
-    const minL = +P.cWinMinL || 0;
+  d.colU = null;
+  if (+P.cWinMode === 2 && (P.cWinOn == null || +P.cWinOn)) {
+    // Etwa gleich hohe Fenster: Die längste Spalte bekommt „Querringe“ + 1 Fenster, ihre Fensterhöhe ist das Soll T für alle anderen Spalten.
+    // Grenzen je Spalte (colU, Anteile 0…1 zwischen Rand und Kappe) nach echter Oberflächenlänge entlang der Spaltenmitte (auch bei schrägen Spalten).
+    // Versatz: jede zweite Spalte bekommt ein Fenster mehr mit kürzeren Endfenstern a/b statt hart angeschnittener (bei 50 %: je 3/4 eines Mittelfensters).
+    const sB = d.SEnd - P.cSolidTip, NS = 160, cum = [];
+    for (let c = 0; c < d.nBars; c++) {
+      let pc = d.phase + (c + 0.5) * d.sector; pc = Math.atan2(Math.sin(pc), Math.cos(pc));
+      const solid = (d.lowCols[c] && P.cSolidLow > P.cSolidStart) ? P.cSolidLow : P.cSolidStart;
+      const pAt = (t) => { if (!(d.twT > 0)) return pc; const q = Math.min(t, d.L), tw = d.twT * (q - D.tRm) / (d.Rm0 + (d.Rm1 - d.Rm0) * clamp(q / d.L, 0, 1)); return pc >= 0 ? clamp(pc + tw, 0, PI) : clamp(pc - tw, -PI, 0); };
+      const sA = rimT(pAt(rimT(pc))) + solid, ds = (sB - sA) / NS, a = [0];
+      for (let i = 0; i < NS; i++) {
+        const t = sA + i * ds, ps = pAt(t + ds / 2), cp = Math.cos(ps), dr = cageR(0.5, cp, Math.sin(ps)) * cp;
+        a.push(a[i] + Math.max(0.05 * Math.abs(ds), ds + dr * (phiAt(t + ds) - phiAt(t))));
+      }
+      cum.push(a);
+    }
+    const T = Math.max(...cum.map(a => a[NS])) / d.cells, st = d.stag, tri = 1 - Math.abs(2 * st - 1);
+    d.colU = cum.map((a, c) => {
+      const Lc = a[NS], n = Math.max(1, Math.round(Lc / T - (st > 0 ? 0.25 * tri : 0))), w = [];
+      if (st > 0 && (c & 1)) {
+        const e0 = st + 0.25 * tri, e1 = 1 - st + 0.25 * tri, m = Lc / (n - 1 + e0 + e1), minW = P.cBarW + 3;
+        if (e0 * m >= minW) w.push(e0); for (let i = 1; i < n; i++) w.push(1); if (e1 * m >= minW || !w.length) w.push(e1);
+      } else for (let i = 0; i < n; i++) w.push(1);
+      const sum = w.reduce((x, y) => x + y, 0), U = [0]; let acc = 0, i = 0;
+      for (let k = 0; k < w.length - 1; k++) {
+        acc += w[k]; const z = acc / sum * Lc; while (i < NS - 1 && a[i + 1] < z) i++;
+        U.push((i + (z - a[i]) / (a[i + 1] - a[i])) / NS);
+      }
+      U.push(1); return U;
+    });
+    d.colCells = d.colU.map(U => U.length - 1);
+  }
+  { const minL = +P.cWinMinL || 0;
     if (P.cWinOn == null || +P.cWinOn) {
       const sB = d.SEnd - P.cSolidTip; let minOpen = 1e9;
       for (let i = 0; i < 72; i++) {
         const psi = 2 * PI * i / 72, cp = Math.cos(psi), dr = cageR(0.5, cp, Math.sin(psi)) * cp;
         let c = Math.floor((psi - d.phase) / d.sector); c = ((c % d.nBars) + d.nBars) % d.nBars;
         const sA = rimT(psi) + ((d.lowCols[c] && P.cSolidLow > P.cSolidStart) ? P.cSolidLow : P.cSolidStart);
-        minOpen = Math.min(minOpen, ((sB + dr * phiAt(sB)) - (sA + dr * phiAt(sA))) / d.cells - P.cBarW);
+        if (d.colU) { const U = d.colU[c]; for (let k = 1; k < U.length; k++) { const t0 = sA + U[k - 1] * (sB - sA), t1 = sA + U[k] * (sB - sA); minOpen = Math.min(minOpen, t1 - t0 + dr * (phiAt(t1) - phiAt(t0)) - P.cBarW); } }
+        else minOpen = Math.min(minOpen, ((sB + dr * phiAt(sB)) - (sA + dr * phiAt(sA))) / d.colCells[c] - P.cBarW);
       }
       if (minOpen < 2 && !(minL > 0)) d.warn.push('Fenster an der kürzesten Stelle nur ' + Math.max(0, minOpen).toFixed(1) + ' mm lang – Mindest-Fensterlänge setzen (oder weniger Querringe, schmalere Streben, weniger Biegung)');
     }
@@ -790,7 +846,7 @@ function derive(p) {
   // Boden unter dem tiefsten Hohlraum des Rings (Nocken-Zone bzw. Hülle unter der Achse) bzw. Decke über dem Ring-Segment: je ≥ 1,2 mm
   d.fitRZ0 = -(Math.max(d.kR + P.tCam, P.hBottom + P.tTongue) + 1.2);
   d.fitCZ1 = Math.max(d.hTop - P.hRound, d.bH + P.tTongue + 2.5);
-  LABELS = []; d.labelInfo = '';
+  LABELS = []; d.labelInfo = ''; setupAufschrift(d);
   if (+P.fitTest) setupLabels(d);
   return d;
 }
@@ -865,7 +921,7 @@ function webSDF(x, y, z) {
 function webMulde(x, y, z) {
   if (!(P.webW > 0)) return 1e9;
   const ly = y * D.sy, zz = z - D.zL, g = P.tWeb;
-  const top = Math.max(-(zz + P.hBottom + P.tTongue), x - D.hFront, -D.hCore - x);   // Rohr unter der Hülle flach abgeschnitten (keine dünnen Rohrwände neben der Rinne)
+  const top = Math.max(-(zz + P.hBottom + P.tTongue), x - D.hFront0, -D.hCore - x);   // Rohr unter der Hülle flach abgeschnitten (keine dünnen Rohrwände neben der Rinne)
   return Math.max(Math.abs(ly) - P.webW / 2 - g, Math.min(profileUp(x, zz) - g, top));
 }
 function ringPartRaw(x, y, z) {
@@ -881,11 +937,11 @@ function ringPartRaw(x, y, z) {
   if (D.flat) bot = ringZc(x, y) - z;
   else if (D.ext) { ringSection(x, y, z); q = RQ.u; bot = Math.max(Math.abs(q) - (D.rt - 0.3), Math.sqrt(Math.max(0, D.rt * D.rt - q * q)) - 0.3 - RQ.v); }   // nur innerhalb der Rohr-Silhouette (sonst reicht der Steg neben dem Rohr bis zur Rohrmitte -> Fransen am Schlitz)
   const seg = (D.flat || D.ext) ? Math.min(profileSDF(x, zz), Math.max(Math.abs(x) - D.bR, zz, bot)) : profileSDF(x, zz);
-  d = smin(d, Math.max(seg, yc, lowCham(x, ly, zz) + D.lcOff), 1.2);
+  d = smin(d, Math.max(seg, yc, lowCham(x, ly, zz, D.hFront0) + D.lcOff), 1.2);
   if (D.flat || D.extDz > 0) {                             // Sockel unter dem Schlosskasten (füllt Ring ↔ Kastenboden, Spiel tTongue): flacher Ring bzw. angehobene Bügelbohrung
     const cy = (P.hYmin + P.hYmax) / 2, hy = (P.hYmax - P.hYmin) / 2, r = P.hRound;
-    let pl = smax(smax(x - D.hFront, -D.hCore - x, r), Math.abs(ly - cy) - hy, r);       // Grundriss wie der Kasten
-    if (P.hChamLow > 0) pl = smax(pl, lowCham(x, ly, zz), Math.min(r, 1.5));
+    let pl = smax(smax(x - D.hFront0, -D.hCore - x, r), Math.abs(ly - cy) - hy, r);       // Grundriss wie der Kasten
+    if (P.hChamLow > 0) pl = smax(pl, lowCham(x, ly, zz, D.hFront0), Math.min(r, 1.5));
     const band = D.flat ? Math.max(ringPlanOuter(x, y), -rr2(x - D.ringCX, y, D.rA - D.rtIn, D.rB - D.rtIn, Math.max(0, D.rRc - D.rtIn)))   // nur über dem Ringband (Öffnung bleibt frei)
                         : Math.abs(q) - 0.85 * D.rt;                     // Rundrohr: etwas schmaler als das Rohr, Schlitz seitlich bleibt frei
     const rE = 1.2;                                        // Kantenrundung des Sockels
@@ -1028,16 +1084,18 @@ function cageBody(x, y, z) {
         const col = ((colF % D.nBars) + D.nBars) % D.nBars;
         const solid = (D.lowCols[col] && P.cSolidLow > P.cSolidStart) ? P.cSolidLow : P.cSolidStart;   // untere Spalten: eigener Rand
         const sA = tR + solid;
-        // Fensterzahl je Spalte: einheitlich (D.cells), Spaltenmitte nur noch für angeschnittene Fenster bei Versatz
+        // Fensterzahl je Spalte: D.colCells (obere/untere Hälfte), Spaltenmitte nur noch für angeschnittene Fenster bei Versatz
         const pc = D.phase + (colF + 0.5) * D.sector, ccp = Math.cos(pc), drC = cageR(0.5, ccp, Math.sin(pc)) * ccp, sAc = rimT(pc) + solid;
-        const cells = D.cells, cl = cells > 0 ? (sB - sA) / cells : 0;   // für alle Spalten gleich (siehe Aufbau) => durchgehende Ringe
+        const U = D.colU ? D.colU[col] : null, cells = D.colCells[col], cl = cells > 0 ? (sB - sA) / cells : 0;
         if (!(cl > 0.5)) continue;
-        const sh = (col & 1) ? D.stag : 0, jmin = sh > 0 ? -1 : 0;
-        const tj = (S - sA) / cl - sh, jA = Math.floor(tj);
+        const sh = !U && (col & 1) ? D.stag : 0, jmin = sh > 0 ? -1 : 0;
+        let tj = (S - sA) / cl - sh;
+        if (U) { const u = (S - sA) / (sB - sA); let k = 0; while (k < cells - 1 && u > U[k + 1]) k++; tj = k + clamp((u - U[k]) / (U[k + 1] - U[k]), 0, 0.999); }
+        const jA = Math.floor(tj);
         const jl = [clamp(jA, jmin, cells - 1), clamp(jA + (tj - jA > 0.5 ? 1 : -1), jmin, cells - 1)];
         for (let k = 0; k < 2; k++) {
           const j = jl[k]; if (k === 1 && j === jl[0]) break;
-          const c0 = sA + (j + sh) * cl, Sc0 = sf(c0), Sc1 = sf(c0 + cl);
+          const c0 = U ? sA + U[j] * (sB - sA) : sA + (j + sh) * cl, Sc0 = sf(c0), Sc1 = sf(U ? sA + U[j + 1] * (sB - sA) : c0 + cl);
           const v = Sp - (Sc0 + Sc1) / 2, hh = (Sc1 - Sc0) / 2 - P.cBarW / 2;
           if (!(hh > -6)) continue;
           let w = rr2(f * D.sector * Rloc * D.twC, v, hw, hh, P.cWinR);
@@ -1047,7 +1105,7 @@ function cageBody(x, y, z) {
           const hEnd = Math.max(0.5, (+P.cWinMinL || 0) / 2);
           if (hh < hEnd + 3.5) {
             const hhAt = (ps) => {
-              const drq = Rloc * Math.cos(ps), sAq = rimT(ps) + solid, c0q = sAq + (j + sh) * ((sB - sAq) / cells), c1q = c0q + (sB - sAq) / cells;
+              const drq = Rloc * Math.cos(ps), sAq = rimT(ps) + solid, c0q = U ? sAq + U[j] * (sB - sAq) : sAq + (j + sh) * ((sB - sAq) / cells), c1q = U ? sAq + U[j + 1] * (sB - sAq) : c0q + (sB - sAq) / cells;
               return ((c1q + drq * phiAt(c1q)) - (c0q + drq * phiAt(c0q))) / 2 - P.cBarW / 2;
             };
             // an der Wandmitte (Rloc) gerechnet => Fensterende geht gerade (radial) durch die Wand
@@ -1119,10 +1177,10 @@ function housingRaw(x, y, z) {
 /* Eckfase vorn (Draufsicht, seit v6.9): senkrechte Ebene schneidet an beiden Enden der Schlossachse die vordere Kastenecke weg,
    Breite hChamLow in Y, Winkel hChamLowAng gegen die Frontfläche (Tiefe in X = Breite · tan Winkel).
    Um die Schlossbohrung (Schlüsselloch-Form) bleibt immer ein Kragen mit 1 mm Wand stehen – die Bohrung wird nie geöffnet. */
-function lowCham(x, ly, zz) {
+function lowCham(x, ly, zz, vorn = D.hFront) {
   if (!(P.hChamLow > 0)) return -1e3;
   const cy = (P.hYmin + P.hYmax) / 2, hy = (P.hYmax - P.hYmin) / 2;
-  const c = (Math.abs(ly - cy) - (hy - P.hChamLow)) * D.lcS + (x - D.hFront) * D.lcC;
+  const c = (Math.abs(ly - cy) - (hy - P.hChamLow)) * D.lcS + (x - vorn) * D.lcC;
   const collar = keyhole(x, zz, P.lBoreD, P.lTabW, P.lTabH, P.tBore + 1.0, P.lTabR);
   return smin(c, collar, 0.6);
 }
@@ -1155,7 +1213,7 @@ function ringShadow(x, y, z) {
   let s = D.flat ? Math.min(flatProfile(u, v), Math.max(u - D.rtOut, -D.rtIn - u, v - flatTop(u))) - g   // Profil + alles darunter
     : (v > 0 ? Math.hypot(u, v) : Math.abs(u)) - R;                       // Rohr + Streifen darunter
   const ly = y * D.sy, zz = z - D.zL, yc = Math.max(D.yT0 - ly, ly - D.yT1);
-  let k = Math.max(profileSDF(x, Math.max(zz, 0)) - g, yc, lowCham(x, ly, zz) + D.lcOff - g);   // Ring-Segmente (mit Eckfase) + Streifen darunter
+  let k = Math.max(profileSDF(x, Math.max(zz, 0)) - g, yc, lowCham(x, ly, zz, D.hFront0) + D.lcOff - g);   // Ring-Segmente (mit Eckfase) + Streifen darunter
   let r = Math.min(s, k);
   if (P.webW > 0) r = Math.max(r, -webMulde(x, y, z));                    // Rinne für das Mittelsegment ist frei (Segment bleibt unten geschlossen)
   return r;
@@ -1197,6 +1255,7 @@ function cagePart(x, y, z) {
   }
   if (P.cSkirt > 0) h = smin(h, skirtSDF(x, y, z), 1.5);
   d = smin(d, h, P.hFillet);
+  if (TEXTE.length) d = mitAufschrift(d, x, y, z);
   let cut = Math.min(ringPartRaw(x, y, z) - P.tTongue, ringShadow(x, y, z));   // Ring + Spiel + „Schatten“
   d = smax(d, -cut, 0.5);
   d = Math.min(d, w);                                                     // Mittelsegment (Tropfen, Spiel liegt in der Rinne des Rings)
@@ -1339,11 +1398,192 @@ function setupLabels(d) {
   if (Lr) { LABELS.push(Lr); info.push('Ring unten „' + Lr.lines.join(' / ') + '“' + mm(Lr)); } else info.push('Ring: kein Platz für Gravur');
   d.labelInfo = info.join(', ');
 }
+/* ---------- Eigene Aufschrift auf der Schlosshülle (v7.16): Front (senkrecht) und Schräge darüber, erhaben oder vertieft ----------
+   Strichschrift, Höhe 6 Einheiten: Zeichen = [Breite, [x0,y0,x1,y1,…], …]. Der Passungstest hat eine eigene Schrift (beschriftung.js). */
+const SCHRIFT = (() => {
+  const O = [4, [1, 0, 0, 1, 0, 5, 1, 6, 3, 6, 4, 5, 4, 1, 3, 0, 1, 0]], P0 = [0, 0, 0, 6, 3, 6, 4, 5.1, 4, 3.7, 3, 2.8, 0, 2.8];
+  const kreis = (cx, cy, r) => { const o = []; for (let i = 0; i <= 12; i++) o.push(cx + r * Math.cos(i * PI / 6), cy + r * Math.sin(i * PI / 6)); return o; };
+  const Z = {
+    ' ': [0.08], 'A': [4, [0, 0, 2, 6, 4, 0], [0.7, 2, 3.3, 2]], 'B': [4, [0, 0, 0, 6, 2.8, 6, 3.6, 5.4, 3.6, 3.9, 2.8, 3.2, 0, 3.2], [2.8, 3.2, 4, 2.4, 4, 0.8, 3, 0, 0, 0]],
+    'C': [4, [4, 5, 3, 6, 1, 6, 0, 5, 0, 1, 1, 0, 3, 0, 4, 1]], 'D': [4, [0, 0, 0, 6, 2.6, 6, 4, 4.6, 4, 1.4, 2.6, 0, 0, 0]],
+    'E': [3.6, [3.6, 0, 0, 0, 0, 6, 3.6, 6], [0, 3.1, 3, 3.1]], 'F': [3.6, [0, 0, 0, 6, 3.6, 6], [0, 3.1, 3, 3.1]],
+    'G': [4, [4, 5, 3, 6, 1, 6, 0, 5, 0, 1, 1, 0, 3, 0, 4, 1, 4, 2.8, 2.4, 2.8]], 'H': [4, [0, 0, 0, 6], [4, 0, 4, 6], [0, 3, 4, 3]], 'I': [0, [0, 0, 0, 6]],
+    'J': [2.8, [2.8, 6, 2.8, 1, 1.9, 0, 0.9, 0, 0, 1]], 'K': [4, [0, 0, 0, 6], [3.8, 6, 0, 2.4], [1.3, 3.6, 4, 0]], 'L': [3.4, [0, 6, 0, 0, 3.4, 0]],
+    'M': [4.8, [0, 0, 0, 6, 2.4, 2.4, 4.8, 6, 4.8, 0]], 'N': [4, [0, 0, 0, 6, 4, 0, 4, 6]], 'O': O, 'P': [4, P0], 'Q': [4, O[1], [2.5, 1.5, 4.2, -0.4]],
+    'R': [4, P0, [2.2, 2.8, 4, 0]], 'S': [4, [4, 5.1, 3, 6, 1, 6, 0, 5.1, 0, 4, 1, 3.2, 3, 2.8, 4, 2, 4, 0.9, 3, 0, 1, 0, 0, 0.9]], 'T': [4, [0, 6, 4, 6], [2, 6, 2, 0]],
+    'U': [4, [0, 6, 0, 1, 1, 0, 3, 0, 4, 1, 4, 6]], 'V': [4, [0, 6, 2, 0, 4, 6]], 'W': [5.4, [0, 6, 1.3, 0, 2.7, 4.4, 4.1, 0, 5.4, 6]], 'X': [4, [0, 0, 4, 6], [0, 6, 4, 0]],
+    'Y': [4, [0, 6, 2, 3, 4, 6], [2, 3, 2, 0]], 'Z': [4, [0, 6, 4, 6, 0, 0, 4, 0]],
+    '0': O, '1': [1.5, [0, 4.8, 1.5, 6, 1.5, 0]], '2': [4, [0, 5, 1, 6, 3, 6, 4, 5, 4, 4, 0, 0, 4, 0]], '3': [4, [0, 6, 4, 6, 2, 3.6, 3, 3.6, 4, 2.6, 4, 1, 3, 0, 1, 0, 0, 1]],
+    '4': [4, [3, 0, 3, 6, 0, 1.8, 4, 1.8]], '5': [4, [3.8, 6, 0.4, 6, 0, 3.2, 1, 3.8, 3, 3.8, 4, 2.8, 4, 1, 3, 0, 1, 0, 0, 1]],
+    '6': [4, [3.6, 6, 1.6, 6, 0, 3.6, 0, 1, 1, 0, 3, 0, 4, 1, 4, 2.6, 3, 3.5, 1, 3.5, 0, 2.6]], '7': [4, [0, 6, 4, 6, 1.4, 0]],
+    '8': [4, [1, 3.2, 0.2, 4.1, 0.2, 5.2, 1, 6, 3, 6, 3.8, 5.2, 3.8, 4.1, 3, 3.2, 1, 3.2, 0, 2.3, 0, 0.9, 1, 0, 3, 0, 4, 0.9, 4, 2.3, 3, 3.2]],
+    '9': [4, [0.4, 0, 2.4, 0, 4, 2.4, 4, 5, 3, 6, 1, 6, 0, 5, 0, 3.4, 1, 2.5, 3, 2.5, 4, 3.4]],
+    '.': [0, [0, 0, 0, 0]], ',': [0.4, [0.4, 0.2, 0, -0.9]], ':': [0, [0, 0.8, 0, 0.8], [0, 3.8, 0, 3.8]], '!': [0, [0, 6, 0, 2], [0, 0, 0, 0]],
+    '?': [3.6, [0, 5, 0.9, 6, 2.7, 6, 3.6, 5, 3.6, 4, 1.8, 2.8, 1.8, 2], [1.8, 0, 1.8, 0]], '-': [2.4, [0, 3, 2.4, 3]], '_': [4, [0, 0, 4, 0]], '+': [3.2, [0, 3, 3.2, 3], [1.6, 1.4, 1.6, 4.6]],
+    '/': [2.6, [0, 0, 2.6, 6]], '=': [3, [0, 2, 3, 2], [0, 4.2, 3, 4.2]], "'": [0, [0, 6, 0, 4.6]], '"': [1.6, [0, 6, 0, 4.6], [1.6, 6, 1.6, 4.6]], '(': [1.2, [1.2, 6, 0, 4.6, 0, 1.4, 1.2, 0]], ')': [1.2, [0, 6, 1.2, 4.6, 1.2, 1.4, 0, 0]],
+    '&': [4, [4, 0, 0.7, 4.6, 0.7, 5.3, 1.4, 6, 2.2, 6, 2.8, 5.3, 2.8, 4.6, 0, 2, 0, 0.9, 0.9, 0, 2.2, 0, 4, 2]], '#': [4, [1, 0, 1.6, 6], [2.6, 0, 3.2, 6], [0, 2, 4, 2], [0.2, 4, 4.2, 4]],
+    '*': [3, [1.5, 6, 1.5, 3], [0.2, 5.3, 2.8, 3.7], [0.2, 3.7, 2.8, 5.3]], '♥': [4.6, [2.3, 0, 0, 2.8, 0, 4.7, 0.8, 5.7, 1.7, 5.7, 2.3, 4.7, 2.9, 5.7, 3.8, 5.7, 4.6, 4.7, 4.6, 2.8, 2.3, 0]],
+    '♂': [4.9, kreis(1.8, 1.8, 1.8), [3.1, 3.1, 4.9, 5.4], [3.2, 5.4, 4.9, 5.4, 4.9, 3.6]], '♀': [3.6, kreis(1.8, 4.2, 1.8), [1.8, 2.4, 1.8, 0], [0.7, 1.1, 2.9, 1.1]],
+  };
+  Z['🔒'] = [4.6, [0, 0, 0, 3.5, 4.6, 3.5, 4.6, 0, 0, 0], [0.9, 3.5, 0.9, 5, 1.6, 6, 3, 6, 3.7, 5, 3.7, 3.5], [2.3, 1.9, 2.3, 1.6]];
+  Z['🔑'] = [6.6, kreis(1.7, 3, 1.7), [3.4, 3, 6.6, 3, 6.6, 1.3], [5.1, 3, 5.1, 1.5]];
+  { const o = []; for (let i = 0; i <= 10; i++) { const r = i & 1 ? 1.35 : 3.1, a = Math.PI / 2 + i * PI / 5; o.push(2.95 + r * Math.cos(a), 2.9 + r * Math.sin(a)); } Z['★'] = [5.9, o]; }
+  // Umlaute: niedrigerer Buchstabe mit Punkten auf voller Höhe
+  for (const [u, b, dx] of [['Ä', 'A', 0.8], ['Ö', 'O', 0.8], ['Ü', 'U', 0.8]]) Z[u] = [4, ...Z[b].slice(1).map(l => l.map((v, i) => i & 1 ? v * 0.68 : v)), [dx, 6, dx, 6], [4 - dx, 6, 4 - dx, 6]];
+  return Z;
+})();
+// Anteil der Strichstärke am Vorschub: Wortlücke = 0,6 × (3,8 Einheiten + Strich), zusammen mit der Breite 0,08 oben
+const zeichenW = (z) => z === ' ' ? 0.6 : 1;
+const AUFSCHRIFT_WAND = 1.2;                               // so viel Wand bleibt unter vertiefter Schrift stehen
+let TEXTE = [];
+// Hohlräume hinter der Hülle: Ring + Spiel, „Schatten“, Schloss
+function huelleHohl(x, y, z) { return Math.min(ringPartRaw(x, y, z) - P.tTongue, ringShadow(x, y, z), lockCut(x, y, z)); }
+function aufEbene(F, a, b, c) { return [0, 1, 2].map(i => F.p[i] + a * F.u[i] + b * F.v[i] + c * F.n[i]); }
+// Oberfläche längs −n: Abstand zur Ebene, NaN = hier keine (Hüllen-)Fläche
+function aufFlaeche(F, a, b) {
+  let c = 3; const g = (c) => cagePart(...aufEbene(F, a, b, c));
+  let d = g(c); if (d <= 0) return NaN;
+  for (let k = 0; k < 60 && c > -3.5; k++) { c -= Math.max(0.02, d * 0.9); d = g(c); if (d < 0.01) return Math.abs(housingRaw(...aufEbene(F, a, b, c))) < 0.3 ? c : NaN; }
+  return NaN;
+}
+// Fläche abtasten: je Punkt Höhe h über der Ebene und Wandstärke w bis zum nächsten Hohlraum
+function aufRaster(F, aMax, b0, b1) {
+  const st = 0.5, M = Math.round(aMax / st), rows = [];
+  for (let b = b0; b <= b1 + 1e-9; b += st) {
+    const h = [], w = []; for (let i = -M - 1; i <= M + 1; i++) { const c = aufFlaeche(F, i * st, b); h.push(c); w.push(isFinite(c) ? huelleHohl(...aufEbene(F, i * st, b, c)) : -1); }
+    rows.push({ b, h, w });
+  }
+  return { st, M, rows };
+}
+// größte Schrift (mittig in Y) auf Punkten mit mindestens der Wandstärke wand: Höhe 6·s + w, Breite Summe·s + n·w
+function aufPlatz(R, wand, sumW, n, w, sMax) {
+  const { st, M, rows } = R;
+  const hw = rows.map((r, j) => {
+    const ok = (i) => { const o = i + M + 1, c = r.h[o]; if (!(Math.abs(c) < 3) || r.w[o] < wand) return false;
+      const gx = (r.h[o + 1] - r.h[o - 1]) / (2 * st), up = rows[Math.min(rows.length - 1, j + 1)].h[o], dn = rows[Math.max(0, j - 1)].h[o];
+      return Math.abs(gx) < 0.7 && Math.abs(up - dn) / (2 * st) < 0.6; };
+    if (!ok(0)) return -1; let i = 0; while (i < M && ok(i + 1) && ok(-i - 1)) i++; return i * st;
+  });
+  let best = null;
+  for (let j = 0; j < rows.length; j++) { let m = 1e9; for (let k = j; k < rows.length; k++) {
+    m = Math.min(m, hw[k]); if (m <= 0) break;
+    const H = (k - j) * st, s = Math.min(sMax, (2 * m - n * w) / sumW, (H - w) / 6.4), rand = H - 6.4 * s;
+    if (s > 0 && (!best || s > best.s + 1e-6 || (s > best.s - 1e-6 && rand > best.rand))) best = { s, rand, cv: (rows[j].b + rows[k].b) / 2 };
+  } }
+  return best;
+}
+function setupAufschrift(d) {
+  TEXTE = []; d.txtMax = 0; d.txtInfo = []; if (+P.fitTest || !+P.txtOn) return;
+  const yc = (P.hYmin + P.hYmax) / 2 * d.sy, hy = (P.hYmax - P.hYmin) / 2, q = Math.SQRT1_2, c = Math.max(0, P.hChamfer), neu = [];
+  const flaechen = [
+    { name: 'Front', text: P.txtA, art: +P.txtAM, F: { p: [d.hFront, yc, d.zL], n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] }, b0: -P.hBottom, b1: d.hTop },
+    { name: 'Schräge', text: P.txtB, art: +P.txtBM, F: { p: [d.hFront - c / 2, yc, d.zL + d.hTop - c / 2], n: [q, 0, q], u: [0, 1, 0], v: [-q, 0, q] }, b0: -c * q - 1, b1: c * q + 1 },
+  ];
+  for (const f of flaechen) {
+    const roh = String(f.text == null ? '' : f.text).replace(/\uFE0F/g, '').trim().toUpperCase(); if (!roh || !f.art) continue;
+    const fehlt = [...new Set([...roh].filter(z => !SCHRIFT[z]))]; if (fehlt.length) d.warn.push(f.name + ': Zeichen nicht verfügbar: ' + fehlt.join(' '));
+    const Z = [...roh].filter(z => SCHRIFT[z]), n = Z.reduce((a, z) => a + zeichenW(z), 0); if (!Z.some(z => z !== ' ')) continue;
+    const info = { name: f.name, h: 0, t: 0, vertieft: f.art === 2 }; d.txtInfo.push(info);
+    const wSoll = clamp(+P.txtW || 0.6, 0.3, 2), sumW = Z.reduce((a, z) => a + SCHRIFT[z][0], 0) + 1.1 * (Z.length - 1) || 0.1, soll = +P.txtH || 4;
+    const R = aufRaster(f.F, hy, f.b0, f.b1), tSoll = clamp(+P.txtT || 0.6, 0.1, 2), passt = (B) => B && B.s * 6 >= 1.8 && B.s * 6 >= 3 * w;
+    let w = wSoll, t = tSoll, B = null, duenn = false;
+    for (;;) {                                             // passt es nicht, Striche schrittweise dünner (fette Schrift)
+      t = tSoll; B = aufPlatz(R, -1, sumW, n, w, soll / 6); duenn = false;
+      if (f.art === 2 && passt(B)) {                       // vertieft: dünnen Stellen (Nocken-Tasche) ausweichen, notfalls flacher eingravieren
+        B = null; let wert = 0; duenn = true;
+        for (const q of [1, 0.8, 0.65, 0.5, 0.35]) { const tq = tSoll * q; if (q < 1 && tq < 0.2) break;
+          const b = aufPlatz(R, AUFSCHRIFT_WAND + tq + 0.1, sumW, n, w, soll / 6); if (passt(b) && b.s * Math.sqrt(q) > wert + 1e-9) { wert = b.s * Math.sqrt(q); B = b; t = tq; } }
+      }
+      if (passt(B) || w <= 0.45) break;
+      w = Math.max(0.4, w - 0.05);
+    }
+    if (!passt(B) && duenn) { d.warn.push(f.name + ': Wand zu dünn für vertiefte Schrift – erhaben wählen oder Hülle dicker'); continue; }
+    if (!passt(B)) { d.warn.push(f.name + ': kein Platz für die Schrift – kürzerer Text oder dünnere Striche'); continue; }
+    if (B.s * 6 < soll - 0.05) d.warn.push(f.name + ': Schrift verkleinert auf ' + (B.s * 6).toFixed(1) + ' mm Höhe');
+    if (w < wSoll - 0.01) d.warn.push(f.name + ': Strichstärke verringert auf ' + w.toFixed(2) + ' mm');
+    const s = B.s, segs = []; let x = -(sumW * s + (n - 1) * w) / 2;
+    for (const z of Z) { const [zw, ...L] = SCHRIFT[z]; for (const l of L) for (let i = 0; i + 3 < l.length; i += 2) segs.push(x + l[i] * s, (l[i + 1] - 3) * s, x + l[i + 2] * s, (l[i + 3] - 3) * s); x += (zw + 1.1) * s + zeichenW(z) * w; }
+    const k = +P.txtDreh ? -1 : 1, F = { p: aufEbene(f.F, 0, B.cv, 0), n: f.F.n, u: f.F.u.map(v => v * k), v: f.F.v.map(v => v * k) };
+    if (f.art === 2) {                                     // Restwand an den Strichen messen
+      let wand = 1e9;
+      for (let i = 0; i < segs.length; i += 4) { const m = Math.max(1, Math.ceil(Math.hypot(segs[i + 2] - segs[i], segs[i + 3] - segs[i + 1])));
+        for (let j = 0; j <= m; j++) { const a = segs[i] + (segs[i + 2] - segs[i]) * j / m, b = segs[i + 1] + (segs[i + 3] - segs[i + 1]) * j / m, h = aufFlaeche(F, a, b); if (isFinite(h)) wand = Math.min(wand, huelleHohl(...aufEbene(F, a, b, h))); } }
+      const tm = wand - AUFSCHRIFT_WAND;
+      if (tm < Math.min(0.2, t)) { d.warn.push(f.name + ': Wand zu dünn für vertiefte Schrift – erhaben wählen oder Hülle dicker'); continue; }
+      t = Math.min(t, tm); if (t < tSoll - 0.02) { d.warn.push(f.name + ': Schrifttiefe begrenzt auf ' + t.toFixed(2) + ' mm (Wand bleibt 1,2 mm)'); }
+    } else d.txtMax = Math.max(d.txtMax, t);
+    info.h = s * 6; info.t = t;
+    neu.push({ F, segs: new Float64Array(segs), hw: (sumW * s + n * w) / 2, hh: 3.5 * s + w / 2, w, t, r: P.txtRund == null || +P.txtRund ? Math.min(w / 2, t) : 0, erhaben: f.art === 1 });
+  }
+  TEXTE = neu;                                             // erst jetzt: oben wird die Fläche ohne Schrift abgetastet
+}
+/* Vertiefte Schrift, die wegen dünner Wand kleiner oder flacher wird: kleinste Verstärkung der Front (hFrontX) suchen, mit der sie (fast) so groß wird wie erhaben.
+   Rechnet mit eigenen derive-Läufen, daher erst nach dem Vernetzen aufrufen. null = nicht nötig oder bringt nichts. */
+function modellVorschlag(p) {
+  const lauf = (o) => derive(Object.assign({}, p, o)).txtInfo.map(i => Object.assign({}, i)), soll = clamp(+p.txtT || 0.6, 0.1, 2);
+  const jetzt = lauf({}); if (!jetzt.some(i => i.vertieft)) return null;
+  const ziel = lauf({ txtAM: +p.txtAM ? 1 : 0, txtBM: +p.txtBM ? 1 : 0 });
+  const guete = (L) => Math.min(...L.map((i, n) => !i.vertieft || !ziel[n].h ? 1 : Math.min(1, i.h / ziel[n].h) * Math.min(1, Math.sqrt(i.t / soll))));
+  const g0 = guete(jetzt); if (g0 >= 0.95) return null;
+  const w0 = +p.hFrontX || 0, V = [];
+  for (let k = 1; k <= 12; k++) { const w = +(w0 + 0.2 * k).toFixed(2); if (w > 4) break; const dann = lauf({ hFrontX: w }); V.push({ wand: w, dann, g: guete(dann) }); if (V[V.length - 1].g >= 0.95) break; }
+  const best = Math.max(g0, ...V.map(v => v.g)); if (best < g0 + 0.08) return null;
+  const v = V.find(v => v.g >= g0 + 0.85 * (best - g0)); return { wand: v.wand, jetzt, dann: v.dann };
+}
+// Farbe je Dreieck (1 = Schrift) für Designvorschau und 3MF: Mitte liegt ohne Schrift nicht auf der Oberfläche, oder es ist ein Flankendreieck
+// am Fuß (eine Ecke weg von der Oberfläche und steil dazu) – sonst entsteht am Rand der Buchstaben ein Zackenmuster
+function modellFarbe(teil, r) {
+  if (teil !== 'cage' || !TEXTE.length) return null;
+  const T = TEXTE, p = r.positions, ix = r.index, out = new Uint8Array(ix.length / 3); let n = 0;
+  TEXTE = [];                                              // cagePart ohne Schrift
+  const ecke = (i, k) => p[ix[i] * 3 + k], e = 0.01;
+  const flanke = (i, x, y, z, sg, t) => {
+    if (!(Math.max(...[0, 1, 2].map(j => sg * cagePart(ecke(i + j, 0), ecke(i + j, 1), ecke(i + j, 2)))) > 0.05 * t)) return false;
+    const a = [0, 1, 2].map(k => ecke(i + 1, k) - ecke(i, k)), b = [0, 1, 2].map(k => ecke(i + 2, k) - ecke(i, k));
+    const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const g = [cagePart(x + e, y, z) - cagePart(x - e, y, z), cagePart(x, y + e, z) - cagePart(x, y - e, z), cagePart(x, y, z + e) - cagePart(x, y, z - e)];
+    return n[0] * g[0] + n[1] * g[1] + n[2] * g[2] < 0.9 * Math.hypot(...n) * Math.hypot(...g);
+  };
+  for (let i = 0; i < ix.length; i += 3) {
+    const [x, y, z] = [0, 1, 2].map(k => (p[ix[i] * 3 + k] + p[ix[i + 1] * 3 + k] + p[ix[i + 2] * 3 + k]) / 3);
+    for (const t of T) {
+      const F = t.F, q = [x - F.p[0], y - F.p[1], z - F.p[2]], dot = (v) => q[0] * v[0] + q[1] * v[1] + q[2] * v[2];
+      if (Math.abs(dot(F.u)) > t.hw + 0.5 || Math.abs(dot(F.v)) > t.hh + 0.5 || Math.abs(dot(F.n)) > 4.5) continue;
+      const sg = t.erhaben ? 1 : -1;
+      if (sg * cagePart(x, y, z) > 0.2 * t.t || flanke(i, x, y, z, sg, t.t)) { out[i / 3] = 1; n++; break; }
+    }
+  }
+  TEXTE = T; return n ? out : null;
+}
+// Schnitt zweier Körper mit Kreisrundung r an der gemeinsamen Kante
+function rundMax(a, b, r) { if (!(r > 0)) return Math.max(a, b); const p = a + r, q = b + r; return Math.min(Math.max(p, q), 0) + Math.hypot(Math.max(p, 0), Math.max(q, 0)) - r; }
+// Schrift auf den Käfig (d = Distanz vor dem Freischneiden von Ring und Schloss => Spiel bleibt auch unter erhabener Schrift)
+function mitAufschrift(d, x, y, z) {
+  let hr = 0, da = null;                                   // Hülle: Distanz und Normale, erst bei Bedarf
+  for (const T of TEXTE) {
+    const F = T.F, px = x - F.p[0], py = y - F.p[1], pz = z - F.p[2];
+    let a = px * F.u[0] + py * F.u[1] + pz * F.u[2]; if (Math.abs(a) > T.hw + 3) continue;
+    let b = px * F.v[0] + py * F.v[1] + pz * F.v[2]; if (Math.abs(b) > T.hh + 3) continue;
+    const c = px * F.n[0] + py * F.n[1] + pz * F.n[2]; if (c < -8 || c > 6) continue;
+    if (!da) { hr = housingRaw(x, y, z); const e = 0.02; da = [(housingRaw(x + e, y, z) - hr) / e, (housingRaw(x, y + e, z) - hr) / e, (housingRaw(x, y, z + e) - hr) / e]; }
+    // Fußpunkt auf der Hülle: Flanken stehen auch auf Eckfase und Rundungen senkrecht auf der Fläche (scharfe Kante am Fuß, wichtig für „Füllen“ beim Farbdruck)
+    const l = clamp(hr, -2, 2);
+    a -= l * (da[0] * F.u[0] + da[1] * F.u[1] + da[2] * F.u[2]); b -= l * (da[0] * F.v[0] + da[1] * F.v[1] + da[2] * F.v[2]);
+    const S = T.segs; let e2 = 1e9;
+    for (let i = 0; i < S.length; i += 4) {
+      const bx = S[i + 2] - S[i], by = S[i + 3] - S[i + 1], qx = a - S[i], qy = b - S[i + 1], h = clamp((qx * bx + qy * by) / (bx * bx + by * by || 1), 0, 1);
+      const ex = qx - bx * h, ey = qy - by * h, e = ex * ex + ey * ey; if (e < e2) e2 = e;
+    }
+    const s = Math.max(Math.sqrt(e2) - T.w / 2, -c - 4.5);
+    d = T.erhaben ? Math.min(d, Math.max(rundMax(s, d - T.t, T.r), -0.6 - hr)) : Math.max(d, -Math.max(rundMax(s, -d - T.t, T.r), -hr - T.t));
+  }
+  return d;
+}
+/* Schnittstelle zum gemeinsamen Kern: PARTS (Teil -> SDF), ZEICHEN_TEILE, derive(p), bounds(teil), modellSchnitte(all, sec) */
 const PARTS = { ring: ringPart, cage: cagePart, dummy: dummyPart };
+const ZEICHEN_TEILE = ['ring', 'cage'];                  // Teile in Silhouetten und Schnitten
 
 /* ---------- Bounding Boxes ---------- */
-function bbNew() { return [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; }
-function bbAdd(b, x, y, z, r) { b[0] = Math.min(b[0], x - r); b[1] = Math.min(b[1], y - r); b[2] = Math.min(b[2], z - r); b[3] = Math.max(b[3], x + r); b[4] = Math.max(b[4], y + r); b[5] = Math.max(b[5], z + r); }
 function bbLockBox(b, x0, x1, ly0, ly1, z0, z1) {
   const ya = ly0 * D.sy, yb = ly1 * D.sy;
   bbAdd(b, x0, Math.min(ya, yb), z0, 0); bbAdd(b, x1, Math.max(ya, yb), z1, 0);
@@ -1377,12 +1617,25 @@ function bounds(part) {
     bbLockBox(b, -Math.max(D.kR, D.tBack), D.xF, P.hYmin, P.hYmax, D.zL - D.kR, D.zL + D.tH);
   } else if (part === 'cage') {
     const c = D.cageBox; for (let i = 0; i < 6; i++) b[i] = c[i];
+    if (D.txtMax > 0) b[3] = Math.max(b[3], D.hFront + D.txtMax);   // erhabene Aufschrift
   } else {
     const r = Math.max(P.lBoreD / 2 + D.bodyOff, P.lTabH + D.bodyOff, D.lobeR) + 0.5;
     bbLockBox(b, -r, r, P.lEnd - P.lLen, P.lEnd, D.zL - r, D.zL + r);
     return b.map((v, i) => v + (i < 3 ? -1 : 1));
   }
   return bbFit(b.map((v, i) => v + (i < 3 ? -1.2 : 1.2)));
+}
+
+/* ---------- Schnitte der 2D-Zeichnung: Schlossachse, Gelenkauge, Drehnase, Längsschnitt ---------- */
+function modellSchnitte(all, sec) {
+  sec('secA', 'xz', D.C0y, all[0] - 1, all[3] + 1, all[2] - 1, all[5] + 1, 0.2, false);
+  const lx0 = -D.hBack - 3, lx1 = D.hFront + 3, lz0 = D.zL - Math.max(D.kR + 6, 8), lz1 = D.zL + D.hTop + 2;
+  const ly0 = Math.min(P.hYmin * D.sy, P.hYmax * D.sy) - 4, ly1 = Math.max(P.hYmin * D.sy, P.hYmax * D.sy) + 4;
+  sec('secB', 'yz', 0, ly0, ly1, lz0, lz1, 0.08, true);
+  const yK = ((P.hYmin + (P.webW > 0 ? -P.webW / 2 : P.hYmin + 10)) / 2) * D.sy;
+  sec('secC', 'xz', yK, lx0, lx1, lz0, lz1, 0.06, true);
+  const yCam = (P.lEnd - Math.max(0.5, P.lLobeLen) / 2) * D.sy;
+  sec('secD', 'xz', yCam, lx0, lx1, lz0, lz1, 0.06, true);
 }
 
 /* ---------- Dual Contouring (mannigfaltig, mit scharfen Kanten) ---------- */
@@ -1767,6 +2020,7 @@ onmessage = (e) => {
   const m = e.data;
   if (m.type !== 'build') return;
   const t0 = Date.now();
+  const p0 = m.frage ? Object.assign({}, m.params) : null;
   const d = derive(m.params);
   const out = { type: 'result', id: m.id, job: m.job, h: m.h, parts: {}, derived: Object.assign({}, d) };
   const transfers = [];
@@ -1776,11 +2030,12 @@ onmessage = (e) => {
     const b = bounds(part);
     let r = meshSDF(f, b, m.h, (p) => postMessage({ type: 'progress', id: m.id, text: part, p: (pi + p * (m.simp > 0 ? 0.7 : 1)) / np }));
     if (m.simp > 0 && m.job === 'export') r = simplifyMesh(r, m.simp, (p) => postMessage({ type: 'progress', id: m.id, text: part + ' vereinfachen', p: (pi + 0.7 + 0.3 * p) / np }));
+    const farbe = typeof modellFarbe === 'function' ? modellFarbe(part, r) : null; if (farbe) { r.farbe = farbe; transfers.push(farbe.buffer); }   // 1 = Akzentfarbe je Dreieck
     out.parts[part] = r; transfers.push(r.positions.buffer, r.index.buffer);
   });
   if (m.drawing) {
     postMessage({ type: 'progress', id: m.id, text: 'Zeichnung', p: 0.99 });
-    const dr = {}; const parts = ['ring', 'cage'];
+    const dr = {}; const parts = ZEICHEN_TEILE;
     // Silhouetten aus den Netzen
     for (const pl of ['xz', 'yz', 'xy']) { dr['sil_' + pl] = {}; for (const pt of parts) if (out.parts[pt]) dr['sil_' + pl][pt] = silhouette(out.parts[pt], pl, 0.3); }
     // Schnitte aus den SDFs
@@ -1789,20 +2044,12 @@ onmessage = (e) => {
     const sec = (name, plane, c, u0, u1, v0, v1, hh, withDummy) => {
       dr[name] = { plane, c, box: [u0, u1, v0, v1] };
       for (const pt of parts) if (out.parts[pt]) dr[name][pt] = section(PARTS[pt], plane, c, u0, u1, v0, v1, hh);
-      if (withDummy) dr[name].dummy = section(dummyPart, plane, c, u0, u1, v0, v1, hh);
+      if (withDummy) dr[name].dummy = section(PARTS.dummy, plane, c, u0, u1, v0, v1, hh);
     };
-    if (all[0] < 1e8) {
-      sec('secA', 'xz', D.C0y, all[0] - 1, all[3] + 1, all[2] - 1, all[5] + 1, 0.2, false);
-      const lx0 = -D.hBack - 3, lx1 = D.hFront + 3, lz0 = D.zL - Math.max(D.kR + 6, 8), lz1 = D.zL + D.hTop + 2;
-      const ly0 = Math.min(P.hYmin * D.sy, P.hYmax * D.sy) - 4, ly1 = Math.max(P.hYmin * D.sy, P.hYmax * D.sy) + 4;
-      sec('secB', 'yz', 0, ly0, ly1, lz0, lz1, 0.08, true);
-      const yK = ((P.hYmin + (P.webW > 0 ? -P.webW / 2 : P.hYmin + 10)) / 2) * D.sy;
-      sec('secC', 'xz', yK, lx0, lx1, lz0, lz1, 0.06, true);
-      const yCam = (P.lEnd - Math.max(0.5, P.lLobeLen) / 2) * D.sy;
-      sec('secD', 'xz', yCam, lx0, lx1, lz0, lz1, 0.06, true);
-    }
+    if (all[0] < 1e8) modellSchnitte(all, sec);
     out.drawing = dr;
   }
+  if (p0 && typeof modellVorschlag === 'function') out.vorschlag = modellVorschlag(p0);   // Antwort auf MODELL.frage (ändert P und D, daher zuletzt)
   out.ms = Date.now() - t0;
   postMessage(out, transfers);
 };
@@ -1867,7 +2114,7 @@ const I18N = (() => {
     'Erzeugt nur den Schlossbereich (Ring- und Hüllenteil) zum schnellen Probedruck der Passung.': 'Generates only the lock area (ring and shell part) for a quick test print of the fit.',
     'Passungstest (nur Schlossbereich)': 'Fit test (lock area only)',
     'Ring (STL)': 'Ring (STL)',
-    'Käfig (STL)': 'Cage (STL)',
+    'Käfig (STL)': 'Cage (STL)', 'Ring (3MF)': 'Ring (3MF)', 'Käfig (3MF)': 'Cage (3MF)',
     'Beide (2 Dateien)': 'Both (2 files)',
     'Schloss-Dummy': 'Lock dummy',
     'Die Netze sind geschlossen (Surface Nets). Ein feineres Raster bildet Kanten und Spiel genauer ab, erzeugt aber größere Dateien. „Vereinfachen“ fasst flache und schwach gekrümmte Bereiche zu größeren Dreiecken zusammen (Datei bei feinem Raster typ. 5–10× kleiner), die Form weicht dabei höchstens um den gewählten Wert ab.': 'The meshes are closed (surface nets). A finer grid reproduces edges and clearances more accurately but creates larger files. “Simplify” merges flat and gently curved areas into larger triangles (with a fine grid the file is typically 5–10× smaller); the shape deviates by at most the selected value.',
@@ -1920,15 +2167,21 @@ const I18N = (() => {
     'Dateiname (der Ordner richtet sich nach der Browser-Einstellung für Downloads):': 'File name (the folder follows the browser’s download setting):',
     'Speichern fehlgeschlagen': 'Saving failed',
     'Datei konnte nicht gelesen werden': 'File could not be read',
+    'Diese Einstellungen gehören zu einem anderen Modell.': 'These settings belong to a different model.',
     'Datei nicht lesbar': 'File not readable',
     'keine Nutzermaß-Datei': 'not a measurements file',
     'keine Varianten-Datei': 'not a variants file',
-    'STL-Datei': 'STL file',
+    'STL-Datei': 'STL file', '3MF-Datei': '3MF file',
+    'Dateiformat': 'File format', 'STL (ohne Farbe)': 'STL (no colour)', '3MF (mit Farben)': '3MF (with colours)',
+    'Designvorschau': 'Design preview', 'Farbe': 'Colour', 'Matt': 'Matte', 'Seidenglanz': 'Silk', 'Glänzend': 'Glossy', 'Transparent': 'Transparent', 'Metall': 'Metal',
+    'Weiches Licht, Schatten, Farben und Materialien. Die Farben gelten auch für den 3MF-Export.': 'Soft light, shadows, colours and materials. The colours also apply to the 3MF export.',
     'JSON-Datei': 'JSON file',
     // ---- Editor Nutzermaße / Varianten ----
     'Varianten-Editor': 'Variant editor',
     'Käfig-Varianten-Editor': 'Cage variant editor',
     'Nutzermaße-Editor': 'Measurements editor',
+    'Beschriftung mitspeichern': 'Include lettering', 'ohne Text': 'no text',
+    'Speichert Text, Schriftart (erhaben/vertieft) und Schriftmaße mit diesem Nutzermaß, auch in der Nutzermaß-Datei. Ohne Haken bleibt der Text aus der Datei heraus.': 'Stores the text, its style (raised/engraved) and lettering dimensions with this measurement set, also in the measurements file. Unticked, the text stays out of the file.',
     '● ungespeicherte Änderungen': '● unsaved changes',
     'Varianten-Datei laden…': 'Load variants file…',
     'Varianten-Datei speichern…': 'Save variants file…',
@@ -2077,6 +2330,12 @@ const I18N = (() => {
     'Anzahl (gerade bei Versatz)': 'count (even with offset)',
     'Strebenbreite': 'Bar width',
     'Querringe': 'Cross rings',
+    'Fensteraufteilung': 'Window layout',
+    'gleiche Anzahl rundum': 'same count all round',
+    'untere Hälfte eigene Anzahl': 'lower half own count',
+    'etwa gleich hoch': 'about equal height',
+    'Querringe unten': 'Cross rings, lower half',
+    'Anzahl in der unteren Hälfte; weniger = längere Fenster': 'count in the lower half; fewer = longer windows',
     'Anzahl': 'count',
     'Fensterversatz': 'Window offset',
     '% einer Fensterlänge': '% of a window length',
@@ -2144,6 +2403,33 @@ const I18N = (() => {
     '° gegen die Senkrechte': '° from vertical',
     'Eckradius oben': 'Top corner radius',
     'Käfig-Mittelsegment (Y)': 'Cage centre segment (Y)',
+    'Beschriftung auf der Schlosshülle': 'Lettering on the lock shell', 'Textvorlage': 'Text template', 'einsetzen …': 'insert …',
+    'LOCKED BY / MY LADY 🔒': 'LOCKED BY / MY LADY 🔒', 'PROPERTY OF / MY LADY ♥': 'PROPERTY OF / MY LADY ♥', 'LOCKED BY / MY LOVE ♥': 'LOCKED BY / MY LOVE ♥',
+    'KEYHOLDER: / 🔑 MY LADY': 'KEYHOLDER: / 🔑 MY LADY', 'GEHÖRT / MEINER LADY ♥': 'GEHÖRT / MEINER LADY ♥', '★ 🔒 ★ / NR. 001': '★ 🔒 ★ / NR. 001',
+    'Eigene Schrift auf der Front und der Schräge der Schlosshülle. Beim ersten Einschalten wird ein Beispieltext eingesetzt.': 'Your own lettering on the front and the slope of the lock shell. When switched on for the first time, a sample text is inserted.',
+    'Setzt einen fertigen Text auf beide Flächen ein. Vorhandener Text wird ersetzt und kann danach frei geändert werden.': 'Inserts a ready-made text on both faces. Existing text is replaced and can then be edited freely.',
+    'Hülle vorn für die vertiefte Schrift verstärken?': 'Thicken the front of the shell for the engraved lettering?',
+    'Die Wand ist stellenweise zu dünn, deshalb wird die Schrift kleiner oder flacher. Mit dickerer Front passt sie besser.': 'The wall is too thin in places, so the lettering gets smaller or shallower. It fits better with a thicker front.',
+    'Der Schlosskasten steht dann vorn weiter vor. Ring und Schloss ändern sich nicht, neu gedruckt wird nur der Käfig.': 'The lock housing then stands out further at the front. Ring and lock do not change; only the cage has to be printed again.',
+    'Hülle vorn verstärken': 'Thicken shell front', 'nur die Front; Ring und Schloss bleiben gleich': 'front only; ring and lock stay the same',
+    'Macht nur die Front der Hülle dicker, z. B. für tiefere oder größere Schrift. Ring, Schloss und Einstecktiefe bleiben gleich.': 'Makes only the front of the shell thicker, e.g. for deeper or larger lettering. Ring, lock and insertion depth stay the same.',
+    'Beschriftung': 'Lettering', 'Text Front': 'Front text', 'Schrift Front': 'Front lettering', 'Text Schräge': 'Slope text', 'Schrift Schräge': 'Slope lettering',
+    'erhaben': 'raised', 'vertieft': 'engraved', 'Schrifthöhe': 'Letter height', 'höchstens': 'at most', 'höchstens; lange Texte werden kleiner': 'at most; long texts get smaller',
+    'Strichstärke der Schrift': 'Letter stroke width', 'Höhe bzw. Tiefe der Schrift': 'Letter height above / depth below surface', 'Schrift auf den Kopf stellen (180°)': 'Turn lettering upside down (180°)',
+    'Front': 'Front', 'Schräge': 'Slope', 'TEXT': 'TEXT',
+    'kein Platz für die Schrift – kürzerer Text oder dünnere Striche': 'no room for the lettering – shorter text or thinner strokes',
+    'Wand zu dünn für vertiefte Schrift – erhaben wählen oder Hülle dicker': 'wall too thin for engraved lettering – choose raised or a thicker shell',
+    'Eigener Text auf der senkrechten Front der Schlosshülle. Leer = keine Schrift. Großbuchstaben, Ziffern, Ä Ö Ü und Zeichen wie . - ! ? & +, Symbole über die Knöpfe. Der Text steht in der Einstellungsdatei, in Nutzermaßen nur mit Haken „Beschriftung mitspeichern“.': 'Your own text on the vertical front of the lock shell. Empty = no lettering. Capital letters, digits, Ä Ö Ü and characters such as . - ! ? & +, symbols via the buttons. The text is stored in the settings file, and in measurement sets only with “Include lettering” ticked.',
+    'Schrift auf der Front: aus, erhaben (steht vor) oder vertieft (eingraviert).': 'Lettering on the front: off, raised (stands out) or engraved.',
+    'Eigener Text auf der Schräge über der Front („Fase oben“). Leer = keine Schrift.': 'Your own text on the slope above the front (“top chamfer”). Empty = no lettering.',
+    'Schrift auf der Schräge: aus, erhaben (steht vor) oder vertieft (eingraviert).': 'Lettering on the slope: off, raised (stands out) or engraved.',
+    'Größte Buchstabenhöhe für beide Flächen. Passt der Text nicht, wird er automatisch kleiner (Hinweis unten rechts).': 'Largest letter height for both faces. If the text does not fit, it is made smaller automatically (note at the bottom right).',
+    'Schrift abrunden': 'Round the lettering', 'Schrift': 'Lettering',
+    'Die Schrift ist schon eingefärbt und liegt auf Filament 2. Es gelten die Farben der Designvorschau (3D-Ansicht).': 'The lettering is already coloured and assigned to filament 2. The colours of the design preview (3D view) apply.',
+    'Rundet die Striche oben (vertieft: am Boden) ab, am Fuß bleibt eine scharfe Kante. Beim Farbdruck füllt ein Klick dann meist den ganzen Buchstaben: Export-Raster 0,15 mm, Füllwinkel im Slicer etwa 30°.': 'Rounds the strokes at the top (engraved: at the bottom) and keeps a sharp edge at the foot. In colour printing one click then usually fills the whole letter: export grid 0.15 mm, fill angle in the slicer about 30°.',
+    'Breite der Striche, für fette Schrift größer wählen (höchstens ein Drittel der Schrifthöhe). Mindestens so breit wie die Druckdüse, bei 0,4er-Düse besser 0,6 mm oder mehr.': 'Width of the strokes; choose a larger value for bold lettering (at most one third of the letter height). At least as wide as the print nozzle; with a 0.4 nozzle better 0.6 mm or more.',
+    'Wie weit die Schrift vorsteht bzw. wie tief sie eingraviert ist. Vertieft bleibt immer mindestens 1,2 mm Wand stehen.': 'How far the lettering stands out or how deep it is engraved. When engraved, at least 1.2 mm of wall always remains.',
+    'Dreht die Schrift um 180°. Aus: Oberkante zeigt zur Käfigspitze. An: Oberkante zeigt zum Ring.': 'Turns the lettering by 180°. Off: top edge points towards the cage tip. On: top edge points towards the ring.',
     'Hülle Länge (Y)': 'Shell length (Y)',
     'symmetrisch zur Mitte': 'symmetrical to the centre',
     'Hülle Endwände (Y)': 'Shell end walls (Y)',
@@ -2233,6 +2519,8 @@ const I18N = (() => {
     'Anzahl der Längsstreben rundum.': 'Number of longitudinal bars all round.',
     'Breite der Streben zwischen den Fenstern.': 'Width of the bars between the windows.',
     'Anzahl der Querstreben (Ringe) zwischen den Fenstern.': 'Number of cross bars (rings) between the windows.',
+    'Wie die Fenster auf die Spalten verteilt werden. „Gleiche Anzahl rundum“: durchgehende Querringe, an der Innenseite der Biegung werden die Fenster kürzer. „Untere Hälfte eigene Anzahl“: unten gilt „Querringe unten“. „Etwa gleich hoch“: Kurze Spalten bekommen weniger Fenster; die Querstreben laufen dann nicht mehr als Ringe um. „Querringe“ gilt dabei für die längste Spalte, der Fensterversatz bleibt wirksam.': 'How the windows are distributed over the columns. “Same count all round”: continuous cross rings, windows get shorter on the inside of the bend. “Lower half own count”: “Cross rings, lower half” applies below. “About equal height”: short columns get fewer windows; the cross bars then no longer run round as rings. “Cross rings” then applies to the longest column, the window offset still works.',
+    'Anzahl der Querstreben in der unteren Hälfte. Weniger als „Querringe“ = längere Fenster unten, mehr = kürzere. 0 = ein durchgehendes Fenster je Spalte.': 'Number of cross bars in the lower half. Fewer than “Cross rings” = longer windows below, more = shorter. 0 = one continuous window per column.',
     'Versatz jeder zweiten Fensterspalte, in % einer Fensterlänge.': 'Offset of every second window column, in % of a window length.',
     'Stellt die Fenster schräg (Winkel gegen die Längsrichtung). Links und rechts spiegelbildlich, oben läuft ein Rücken, unten ein schmaler Kiel durch. Gut mit wenigen Längsstreben (6–8) und 0–1 Querringen für lange Schrägschlitze.': 'Slants the windows (angle from the lengthwise direction). Left and right mirrored, with a spine along the top and a narrow keel along the bottom. Works well with few longitudinal bars (6–8) and 0–1 cross rings for long slanted slots.',
     'Geschlossener Längssteg oben auf dem Käfig (Breite in mm), vom Rand bis zur Kappe. 0 = aus; bei Fensterneigung mindestens eine Strebenbreite.': 'Closed strip along the top of the cage (width in mm), from the rim to the cap. 0 = off; with slanted windows at least one bar width.',
@@ -2346,6 +2634,10 @@ const I18N = (() => {
     [/^([\d.,]+) mm hoch$/, (m, a) => a.replace(',', '.') + ' mm high'],
     [/^(Käfig oben|Ring unten) („.*“)$/, (m, a, b) => EN[a] + ' ' + b],
     // Warnungen des Rechenkerns
+    [/^(Front|Schräge): Zeichen nicht verfügbar: (.+)$/s, (m, a, b) => EN[a] + ': characters not available: ' + b],
+    [/^Strichstärke verringert auf (.+) mm$/, 'stroke width reduced to $1 mm'],
+    [/^Schrift verkleinert auf (.+) mm Höhe$/, 'lettering reduced to $1 mm height'],
+    [/^Schrifttiefe begrenzt auf (.+) mm \(Wand bleibt 1,2 mm\)$/, 'lettering depth limited to $1 mm (1.2 mm of wall remains)'],
     [/^Einstecktiefe begrenzt auf (.+) mm ab Mitte \(Wand am Bohrungsende\)$/, 'Insertion depth limited to $1 mm from centre (wall at the end of the bore)'],
     [/^Wand über\/neben der Nase nur (.+) mm – „Wand um Bolzen und Nase“ oder Flankenwinkel anpassen$/, 'Wall above/beside the tab only $1 mm – adjust “Wall around bolt and tab” or the flank angle'],
     [/^Eckfase begrenzt auf (.+) mm \(Mittelsegment\)$/, 'Corner chamfer limited to $1 mm (centre segment)'],
@@ -2359,6 +2651,7 @@ const I18N = (() => {
     [/^Käfigwand unterschreitet den Ringabstand – Biegung, Neigung oder Ø prüfen$/, 'Cage wall is closer than the ring gap – check bend, tilt or Ø'],
     [/^Randlinie beginnt unterhalb des Käfigrohrs \((.+)°\) – Neigung prüfen$/, 'Rim line starts below the cage tube ($1°) – check the tilt'],
     [/^Fenster an der kürzesten Stelle nur (.+) mm lang – Mindest-Fensterlänge setzen \(oder weniger Querringe, schmalere Streben, weniger Biegung\)$/, 'Windows only $1 mm long at the shortest point – set a minimum window length (or fewer rings, narrower bars, less bend)'],
+    [/^Keine Fensterspalte liegt ganz in der unteren Hälfte – mehr Längsstreben oder Strebendrehung ändern$/, 'No window column lies fully in the lower half – use more longitudinal bars or change the bar rotation'],
     [/^Trichter-Konus gekürzt auf (.+) mm \(Abstand zur Käfigwand\)$/, 'Funnel cone shortened to $1 mm (distance to the cage wall)'],
   ];
   const part = (b) => b.split(' + ').map(x => x === 'Zeichnung' ? 'drawing' : x.replace(/ vereinfachen$/, ' (simplifying)')).join(' + ');
@@ -2493,6 +2786,8 @@ const I18N = (() => {
 </script>
 <script>
 'use strict';
+/* Programmversion (alle Modelle). Muss zur Zeile „Aktueller Stand“ in README.md passen (release/build.ps1 prüft das). */
+const APP_VER = '7.16';
 /* ================= Skizzen & Hinweise zu den Parametern ================= */
 const SK = (() => {
   const f1 = (v) => +(+v).toFixed(2);
@@ -2634,6 +2929,7 @@ const SK = (() => {
       base: `<rect class="c" x="6" y="6" width="108" height="66"/>` + w + T(60, 79, 'Ring', 'middle') + T(60, 4.5, 'Spitze', 'middle') + T(116, 38, '', 'end'),
       ov: {
         cRingsN: H('M12 35.5L30 35.5M64 35.5L82 35.5M38 24.5L56 24.5M38 45.5L56 45.5M90 24.5L108 24.5'),
+        cWinMode: win(64, 17, 37, 'h') + win(90, 14, 40, 'h'), cRingsLow: H('M64 35.5L82 35.5M90 24.5L108 24.5') + T(86, 64, 'unten', 'middle'),
         cStagger: ext(30, 17, 38, 17) + dim(35, 17, 35, 27),
         cWinR: H('M12 21A4 4 0 0 1 16 17') + `<circle class="hf" cx="16" cy="21" r="1"/>`,
         cBarW: dim(30, 46, 38, 46), cEdgeR: win(12, 17, 16, 'h'),
@@ -2750,6 +3046,20 @@ const SK = (() => {
   };
 
   /* ---- Zuordnung Parameter -> Skizze + Erklärung ---- */
+  F.txtP = {
+    base: `<path class="c" d="M22 16L62 16L84 34L84 70L74 70L74 40L58 28L22 28Z"/>` + T(30, 62, 'Seite'),
+    ov: { hFrontX: H('M62 16L70 16L94 34L94 70L84 70', 'h hw') + dim(84, 52, 94, 52) },
+  };
+  const LF = 'M44 46L44 64M44 55L54 55M54 46L54 64M62 46L62 64M80 46L70 46L70 64M70 55L78 55', LB = 'M46 18L46 32M46 25L54 25M54 18L54 32M61 18L61 32M76 18L68 18L68 32M68 25L74 25';   // „HIF“ auf Front / Schräge
+  F.txt = {
+    base: `<path class="c" d="M18 36L18 66Q18 72 24 72L96 72Q102 72 102 66L102 36Z"/><path class="c" d="M18 36L28 14L92 14L102 36Z"/>`,
+    ov: {
+      txtOn: H(LF) + H(LB), txtVorl: H(LF, 'h hw') + H(LB, 'h hw'), txtA: H(LF, 'h hw'), txtAM: H(LF), txtB: H(LB, 'h hw'), txtBM: H(LB),
+      txtH: H(LF) + dim(92, 46, 92, 64), txtW: H(LF, 'h hw') + dim(38, 40, 50, 40), txtT: H('M24 64L46 64L46 54L74 54L74 64L96 64', 'h hw') + dim(84, 54, 84, 64),
+      txtRund: H('M24 64L46 64L46 60Q46 48 60 48Q74 48 74 60L74 64L96 64', 'h hw'),
+      txtDreh: `<g transform="rotate(180 61 55)">${H(LF, 'h hw')}</g>`,
+    },
+  };
   const D = {
     rInW: ['ringTop', 'Lichte Weite des Rings quer (Y), innen gemessen.'],
     gRingD: ['ringTop', 'Grundeinstellung: Innendurchmesser des A-Rings. Ergibt einen runden Ring – Innenbreite = Innenlänge = Ø, Eckenradius = Ø/2. Diese drei Maße sind in „A · Ring“ grau; mit „Grundeinstellungen überschreiben“ lassen sie sich einzeln anders einstellen (z. B. ovaler Ring).'],
@@ -2783,6 +3093,8 @@ const SK = (() => {
     cBarW: ['cageWin', 'Breite der Streben zwischen den Fenstern.'],
     cBarsN: ['cageSec', 'Anzahl der Längsstreben rundum.'],
     cRingsN: ['cageWin', 'Anzahl der Querstreben (Ringe) zwischen den Fenstern.'],
+    cWinMode: ['cageWin', 'Wie die Fenster auf die Spalten verteilt werden. „Gleiche Anzahl rundum“: durchgehende Querringe, an der Innenseite der Biegung werden die Fenster kürzer. „Untere Hälfte eigene Anzahl“: unten gilt „Querringe unten“. „Etwa gleich hoch“: Kurze Spalten bekommen weniger Fenster; die Querstreben laufen dann nicht mehr als Ringe um. „Querringe“ gilt dabei für die längste Spalte, der Fensterversatz bleibt wirksam.'],
+    cRingsLow: ['cageWin', 'Anzahl der Querstreben in der unteren Hälfte. Weniger als „Querringe“ = längere Fenster unten, mehr = kürzere. 0 = ein durchgehendes Fenster je Spalte.'],
     cStagger: ['cageWin', 'Versatz jeder zweiten Fensterspalte, in % einer Fensterlänge.'],
     cWinR: ['cageWin', 'Eckenradius der Fenster.'],
     cWinMinL: ['cageWin', 'Wo ein Fenster (v. a. an der Innenseite der Biegung) kürzer als dieser Wert würde, endet es mit einer sauberen Kante. 0 = Fenster laufen bis ca. 1 mm Länge.'],
@@ -2834,6 +3146,7 @@ const SK = (() => {
     webW: ['lockSide', 'Breite des Käfig-Mittelsegments zwischen den beiden Ring-Segmenten.'],
     hWidth: ['lockSide', 'Gesamtlänge der Hülle entlang der Schlossachse (symmetrisch).'],
     hWall: ['lockSide', 'Dicke der beiden Endwände der Hülle.'],
+    hFrontX: ['txtP', 'Macht nur die Front der Hülle dicker, z. B. für tiefere oder größere Schrift. Ring, Schloss und Einstecktiefe bleiben gleich.'],
     hWallMin: ['prof', 'Wandstärke der Hülle um das Profil.'],
     hBack: ['housing', 'Wie weit die Verstärkung (Schürze) hinter der Achse unter dem Randwulst ausläuft.'],
     cSkirt: ['housing', 'Keilförmige Verstärkung unter dem Randwulst ein/aus.'],
@@ -2844,6 +3157,17 @@ const SK = (() => {
     hChamLowAng: ['lockTop', 'Winkel der Eckfase gegen die Frontfläche: klein = flach (wenig Tiefe), groß = steil (schneidet weiter nach hinten).'],
     hRound: ['prof', 'Kantenradius der Hülle.'],
     hFillet: ['housing', 'Rundung am Übergang Käfig ↔ Hülle.'],
+    txtOn: ['txt', 'Eigene Schrift auf der Front und der Schräge der Schlosshülle. Beim ersten Einschalten wird ein Beispieltext eingesetzt.'],
+    txtVorl: ['txt', 'Setzt einen fertigen Text auf beide Flächen ein. Vorhandener Text wird ersetzt und kann danach frei geändert werden.'],
+    txtA: ['txt', 'Eigener Text auf der senkrechten Front der Schlosshülle. Leer = keine Schrift. Großbuchstaben, Ziffern, Ä Ö Ü und Zeichen wie . - ! ? & +, Symbole über die Knöpfe. Der Text steht in der Einstellungsdatei, in Nutzermaßen nur mit Haken „Beschriftung mitspeichern“.'],
+    txtAM: ['txt', 'Schrift auf der Front: aus, erhaben (steht vor) oder vertieft (eingraviert).'],
+    txtB: ['txt', 'Eigener Text auf der Schräge über der Front („Fase oben“). Leer = keine Schrift.'],
+    txtBM: ['txt', 'Schrift auf der Schräge: aus, erhaben (steht vor) oder vertieft (eingraviert).'],
+    txtH: ['txt', 'Größte Buchstabenhöhe für beide Flächen. Passt der Text nicht, wird er automatisch kleiner (Hinweis unten rechts).'],
+    txtW: ['txt', 'Breite der Striche, für fette Schrift größer wählen (höchstens ein Drittel der Schrifthöhe). Mindestens so breit wie die Druckdüse, bei 0,4er-Düse besser 0,6 mm oder mehr.'],
+    txtT: ['txt', 'Wie weit die Schrift vorsteht bzw. wie tief sie eingraviert ist. Vertieft bleibt immer mindestens 1,2 mm Wand stehen.'],
+    txtRund: ['txt', 'Rundet die Striche oben (vertieft: am Boden) ab, am Fuß bleibt eine scharfe Kante. Beim Farbdruck füllt ein Klick dann meist den ganzen Buchstaben: Export-Raster 0,15 mm, Füllwinkel im Slicer etwa 30°.'],
+    txtDreh: ['txt', 'Dreht die Schrift um 180°. Aus: Oberkante zeigt zur Käfigspitze. An: Oberkante zeigt zum Ring.'],
     tBore: ['prof', 'Spiel der Bohrung um den Bolzen (radial).'],
     tCam: ['prof', 'Freimachung um Nase und Nocken.'],
     tFit: ['prof', 'Spalt zwischen Ring- und Käfigteil im Schlosskasten: Ring-Segmente ↔ Hülle und Käfig-Mittelsegment ↔ Rinne im Ring (beide gleich).'],
@@ -2899,7 +3223,9 @@ const GROUPS = [
     ['cWinOn', 'Fenster & Streben', 'bool', 1],
     ['cBarsN', 'Längsstreben', 1, 20, 1, 12, 'Anzahl (gerade bei Versatz)'],
     ['cBarW', 'Strebenbreite', 1.2, 6, 0.1, 2.7],
+    ['cWinMode', 'Fensteraufteilung', 'select', 0, [[0, 'gleiche Anzahl rundum'], [1, 'untere Hälfte eigene Anzahl'], [2, 'etwa gleich hoch']]],
     ['cRingsN', 'Querringe', 0, 12, 1, 3, 'Anzahl'],
+    ['cRingsLow', 'Querringe unten', 0, 12, 1, 1, 'Anzahl in der unteren Hälfte; weniger = längere Fenster'],
     ['cStagger', 'Fensterversatz', 0, 90, 5, 50, '% einer Fensterlänge'],
     ['cTwist', 'Fensterneigung', 0, 45, 1, 0, '° schräge Fenster, links/rechts spiegelbildlich; 0 = gerade'],
     ['cSpine', 'Rücken oben (Breite)', 0, 20, 0.5, 0, 'geschlossener Steg oben längs; 0 = aus'],
@@ -2939,7 +3265,7 @@ const GROUPS = [
     ['lEndM', 'Einstecktiefe ab Mitte', -10, 28, 0.1, 9.5, 'Lage des Bolzenendes, gemessen von der Kastenmitte; + = über die Mitte hinaus'],
     ['lAxisDz', 'Achshöhe über Ring vorn', -2, 8, 0.05, 2.35],
   ]},
-  { id: 'D', title: 'D · Schlosskasten & Hülle', open: false, subs: [['Profil (Tropfen)', 1, 'bWall'], ['Segmente', 0, 'webW'], ['Hülle', 1, 'hWidth'], ['Übergang zum Käfig', 0, 'cSkirt']], params: [
+  { id: 'D', title: 'D · Schlosskasten & Hülle', open: false, subs: [['Profil (Tropfen)', 1, 'bWall'], ['Segmente', 0, 'webW'], ['Hülle', 1, 'hWidth'], ['Übergang zum Käfig', 0, 'cSkirt'], ['Beschriftung', 0, 'txtOn']], params: [
     ['bWall', 'Wand um Bolzen und Nase', 0.8, 4, 0.05, 1.8, 'unten um die Bohrung und über der Nase'],
     ['bAng', 'Flankenwinkel', 0, 25, 0.1, 17.7, '° gegen die Senkrechte'],
     ['bTopR', 'Eckradius oben', 0.2, 4, 0.05, 1.8],
@@ -2947,6 +3273,7 @@ const GROUPS = [
     ['hWidth', 'Hülle Länge (Y)', 20, 60, 0.1, 37.2, 'symmetrisch zur Mitte'],
     ['hWall', 'Hülle Endwände (Y)', 0.5, 6, 0.1, 1.9],
     ['hWallMin', 'Hülle Wandstärke', 1, 5, 0.1, 2.0],
+    ['hFrontX', 'Hülle vorn verstärken', 0, 4, 0.1, 0, 'nur die Front; Ring und Schloss bleiben gleich'],
     ['hTop', 'Hülle Oberkante über Achse (min)', 8, 22, 0.1, 14.2],
     ['hBottom', 'Gehäuse unter der Achse', 0, 6, 0.1, 0.5],
     ['hRound', 'Kantenradius Gehäuse', 0, 4, 0.1, 2.5],
@@ -2956,6 +3283,18 @@ const GROUPS = [
     ['cSkirt', 'Schürze unter dem Randwulst', 'bool', 1],
     ['hBack', 'Schürze hinter der Achse (X)', 3, 40, 0.1, 16, 'Verstärkung unter dem Randwulst, läuft als Hohlkehle aus'],
     ['hFillet', 'Übergang Käfig/Gehäuse', 0, 6, 0.1, 2.5],
+    ['txtOn', 'Beschriftung auf der Schlosshülle', 'bool', 0],
+    ['txtVorl', 'Textvorlage', 'select', 0, [[0, 'einsetzen …'], [1, 'LOCKED BY / MY LADY 🔒'], [2, 'PROPERTY OF / MY LADY ♥'], [3, 'LOCKED BY / MY LOVE ♥'],
+      [4, 'KEYHOLDER: / 🔑 MY LADY'], [5, 'GEHÖRT / MEINER LADY ♥'], [6, '★ 🔒 ★ / NR. 001']]],   // Leserichtung: erste / zweite Zeile; springt nach dem Einsetzen auf 0 zurück
+    ['txtA', 'Text Front', 'text', '', 30, '🔒🔑♥★♂♀'],                 // txt…: Sonderfall bei Nutzermaßen und Käfig-Varianten (NUR_EINSTELLUNG)
+    ['txtAM', 'Schrift Front', 'select', 1, [[0, 'aus'], [1, 'erhaben'], [2, 'vertieft']]],
+    ['txtB', 'Text Schräge', 'text', '', 30, '🔒🔑♥★♂♀'],
+    ['txtBM', 'Schrift Schräge', 'select', 1, [[0, 'aus'], [1, 'erhaben'], [2, 'vertieft']]],
+    ['txtH', 'Schrifthöhe', 2, 10, 0.1, 4, 'höchstens; lange Texte werden kleiner'],
+    ['txtW', 'Strichstärke der Schrift', 0.4, 1.5, 0.05, 0.6],
+    ['txtT', 'Höhe bzw. Tiefe der Schrift', 0.2, 1.5, 0.05, 0.6],
+    ['txtRund', 'Schrift abrunden', 'bool', 1],
+    ['txtDreh', 'Schrift auf den Kopf stellen (180°)', 'bool', 0],
   ]},
   { id: 'E', title: 'E · Toleranzen (Spiel)', open: true, params: [
     ['tBore', 'Schlossbohrung (radial)', 0, 0.8, 0.01, 0.2],
@@ -2963,29 +3302,32 @@ const GROUPS = [
     ['tFit', 'Spiel Ring ↔ Käfig am Schlosskasten', 0, 1, 0.01, 0.15, 'Ring-Segmente ↔ Hülle und Mittelsegment ↔ Rinne'],
   ]},
 ];
-const DEF = {}; const META = {};
-for (const g of GROUPS) for (const p of g.params) {
-  const [k, label, a, b, step, def, hint] = p;
-  if (a === 'bool') { DEF[k] = b; META[k] = { k, label, type: 'bool' }; }
-  else if (a === 'select') { DEF[k] = b; META[k] = { k, label, type: 'select', opts: step }; }
-  else { DEF[k] = def; META[k] = { k, label, type: 'num', min: a, max: b, step, hint }; }
-}
 /* Grundeinstellungen (v7.2): abhängige Maße folgen dem Grundwert, solange ov_<Maß> nicht gesetzt ist */
 const BASE_DEP = {
   cInD: ['gCageD', (v) => v], cInW: ['gCageD', (v) => v], cTipD: ['gCageD', (v) => v], cTipW: ['gCageD', (v) => v],
   rInW: ['gRingD', (v) => v], rInL: ['gRingD', (v) => v], rCorner: ['gRingD', (v) => v / 2],
 };
+/* ================= Parameter-Tabellen aus GROUPS und BASE_DEP des Modells: DEF (Startwerte), META (Beschreibung), GROUP_OF ================= */
+const DEF = {}; const META = {};
+for (const g of GROUPS) for (const p of g.params) {
+  const [k, label, a, b, step, def, hint] = p;
+  if (a === 'bool') { DEF[k] = b; META[k] = { k, label, type: 'bool' }; }
+  else if (a === 'select') { DEF[k] = b; META[k] = { k, label, type: 'select', opts: step }; }
+  else if (a === 'text') { DEF[k] = b; META[k] = { k, label, type: 'text', max: step, zeichen: def }; }
+  else { DEF[k] = def; META[k] = { k, label, type: 'num', min: a, max: b, step, hint }; }
+}
 for (const k in BASE_DEP) DEF['ov_' + k] = 0;
 function baseSoll(p, k) { const [b, f] = BASE_DEP[k], m = META[k]; return Math.min(m.max, Math.max(m.min, +f(+p[b]).toFixed(3))); }
 function applyBase(p) { for (const k in BASE_DEP) if (!+p['ov_' + k] && p[BASE_DEP[k][0]] != null) p[k] = baseSoll(p, k); return p; }
 applyBase(DEF);
+const GROUP_OF = {}; for (const g of GROUPS) for (const p of g.params) GROUP_OF[p[0]] = g.id;
 /* Werkseinstellungen (v7.11): Standardmaße und Käfig-Varianten Gitter / Geschwungen / Flat-cage (jeweils mit eigenen Schlüsseln) */
 const STD_PARAMS = {"cInLen":59.9,"gCageD":36,"gRingD":40,"rInW":38,"rInL":45,"rCorner":15,"rTubeD":11,"rWall":1.6,"rBendY":0,"rBendX":-5,"rSlot":1,"rSlotW":4,"rSlotAng":0,"rSlotPct":100,"rSlotLock":1,"cInD":33,"cInW":33,"cTipD":30,"cTipW":33,"cBend":60,"cBendProg":-25,"cTilt":30,"cWall":1.8,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cGap":9,"cOffX":4.5,"cRimD":4.6,"cWinOn":1,"cBarsN":12,"cBarW":2.7,"cRingsN":3,"cStagger":50,"cTwist":0,"cSpine":0,"cPhase":0,"cWinR":3,"cEdgeR":1.2,"cSolidStart":3,"cLowN":0,"cSolidLow":14,"cSolidTip":8,"cCap":2,"cDome":1.3,"cTipHole":9.3,"cTipFlatD":18,"cTipFlatAng":0,"fOn":1,"fTubeLen":7.5,"fWall":1.3,"fConeAng":20,"fConeLen":14,"lBoreD":6,"lTabW":2.75,"lTabHt":10,"lTabR":0.3,"lCamLen":6.1,"lCamTabW":2.2,"lCamTabHt":9.4,"lLobeLen":3,"lCamAng":47,"lSide":1,"lEndM":11.1,"lAxisDz":2.35,"bWall":1.8,"bAng":8,"bTopR":1.8,"webW":10,"hWidth":30,"hWall":1.9,"hWallMin":2,"hTop":14.2,"hBottom":0.5,"hRound":4,"hChamfer":5,"hChamLow":6,"hChamLowAng":30,"cSkirt":1,"hBack":25,"hFillet":1,"tBore":0.2,"tCam":0.2,"tFit":0.15,"ov_cInD":1,"ov_cInW":1,"ov_cTipD":1,"ov_cTipW":1,"ov_rInW":1,"ov_rInL":1,"ov_rCorner":1,"fitTest":0};
-const STD_KEYS = ['cInLen', 'gCageD', 'gRingD', 'rInW', 'rInL', 'rCorner', 'rFlat', 'rPH', 'rPW', 'rPR', 'rPBend', 'rPRot', 'rTubeD', 'rWall', 'rBendY', 'rBendX', 'rSlot', 'rSlotW', 'rSlotAng', 'rSlotPct', 'rSlotLock', 'cInD', 'cInW', 'cTipD', 'cTipW', 'lBoreD', 'lTabW', 'lTabHt', 'lTabR', 'lCamLen', 'lCamTabW', 'lCamTabHt', 'lLobeLen', 'lCamAng', 'lSide', 'lEndM', 'lAxisDz', 'bWall', 'bAng', 'bTopR', 'webW', 'hWidth', 'hWall', 'hWallMin', 'hTop', 'hBottom', 'hRound', 'hChamfer', 'hChamLow', 'hChamLowAng', 'cSkirt', 'hBack', 'hFillet', 'tBore', 'tCam', 'tFit', 'cBend', 'cBendProg', 'cTilt', 'cWall', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen', 'cGap', 'cOffX', 'cBulge'];
+const STD_KEYS = ['cInLen', 'gCageD', 'gRingD', 'rInW', 'rInL', 'rCorner', 'rFlat', 'rPH', 'rPW', 'rPR', 'rPBend', 'rPRot', 'rTubeD', 'rWall', 'rBendY', 'rBendX', 'rSlot', 'rSlotW', 'rSlotAng', 'rSlotPct', 'rSlotLock', 'cInD', 'cInW', 'cTipD', 'cTipW', 'lBoreD', 'lTabW', 'lTabHt', 'lTabR', 'lCamLen', 'lCamTabW', 'lCamTabHt', 'lLobeLen', 'lCamAng', 'lSide', 'lEndM', 'lAxisDz', 'bWall', 'bAng', 'bTopR', 'webW', 'hWidth', 'hWall', 'hWallMin', 'hFrontX', 'hTop', 'hBottom', 'hRound', 'hChamfer', 'hChamLow', 'hChamLowAng', 'cSkirt', 'hBack', 'hFillet', 'tBore', 'tCam', 'tFit', 'cBend', 'cBendProg', 'cTilt', 'cWall', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen', 'cGap', 'cOffX', 'cBulge'];
 const CV_FACTORY = [
-  { id: 'gitter', name: 'Gitter', params: {"cBend":60,"cBendProg":0,"cTilt":30,"cWall":1.8,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cGap":9,"cOffX":4,"cRimD":4.6,"cWinOn":1,"cBarsN":9,"cBarW":2.7,"cRingsN":3,"cStagger":35,"cTwist":0,"cSpine":0,"cPhase":0,"cWinR":3,"cEdgeR":1.2,"cSolidStart":3,"cLowN":3,"cSolidLow":31.5,"cSolidTip":2,"cCap":1.6,"cDome":1.2,"cTipHole":9.9,"cTipFlatD":14,"cTipFlatAng":-7,"fOn":1,"fTubeLen":7.3,"fWall":1.45,"fConeAng":20,"fConeLen":14.5}, keys: ['cBend', 'cBendProg', 'cTilt', 'cWall', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cGap', 'cOffX', 'cRimD', 'cWinOn', 'cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipHole', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen'], force: [] },
-  { id: 'geschwungen', name: 'Geschwungen', params: {"cBend":60,"cBendProg":-25,"cTilt":30,"cWall":1.8,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cGap":9,"cOffX":4.5,"cRimD":4.6,"cWinOn":1,"cBarsN":7,"cBarW":2.7,"cRingsN":5,"cStagger":35,"cTwist":45,"cSpine":5.5,"cPhase":0,"cWinR":3,"cEdgeR":1.2,"cSolidStart":3,"cLowN":0,"cSolidLow":31.5,"cSolidTip":2,"cCap":1.6,"cDome":1.2,"cTipHole":9.9,"cTipFlatD":14,"cTipFlatAng":-7,"fOn":1,"fTubeLen":7.5,"fWall":1.3,"fConeAng":20,"fConeLen":14}, keys: ['cBend', 'cBendProg', 'cTilt', 'cWall', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cGap', 'cOffX', 'cRimD', 'cWinOn', 'cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipHole', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen'], force: [] },
-  { id: 'flat', name: 'Flat-cage', params: {"cInLen":0,"cBend":0,"cBendProg":0,"cTilt":0,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cOffX":4,"cRimD":4.6,"cWinOn":1,"cBarsN":6,"cBarW":3,"cRingsN":0,"cStagger":0,"cTwist":0,"cSpine":0,"cPhase":0,"cWinR":2.3,"cEdgeR":1.2,"cSolidStart":1,"cLowN":0,"cSolidLow":31.5,"cSolidTip":0.5,"cCap":1.6,"cDome":0,"cTipFlatD":14,"cTipFlatAng":-7,"fOn":1,"fTubeLen":7.3,"fWall":1.45,"fConeAng":20,"fConeLen":14.5}, keys: ['cBend', 'cBendProg', 'cTilt', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cOffX', 'cRimD', 'cWinOn', 'cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen', 'cInLen'], force: ['cInLen', 'cBend', 'cBendProg', 'cTilt', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cOffX', 'cRimD', 'cWinOn', 'cBarsN', 'cBarW', 'cStagger', 'cRingsN', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen'] },
+  { id: 'gitter', name: 'Gitter', params: {"cBend":60,"cBendProg":0,"cTilt":30,"cWall":1.8,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cGap":9,"cOffX":4,"cRimD":4.6,"cWinOn":1,"cWinMode":0,"cBarsN":9,"cBarW":2.7,"cRingsN":3,"cStagger":35,"cTwist":0,"cSpine":0,"cPhase":0,"cWinR":3,"cEdgeR":1.2,"cSolidStart":3,"cLowN":3,"cSolidLow":31.5,"cSolidTip":2,"cCap":1.6,"cDome":1.2,"cTipHole":9.9,"cTipFlatD":14,"cTipFlatAng":-7,"fOn":1,"fTubeLen":7.3,"fWall":1.45,"fConeAng":20,"fConeLen":14.5}, keys: ['cBend', 'cBendProg', 'cTilt', 'cWall', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cGap', 'cOffX', 'cRimD', 'cWinOn', 'cWinMode', 'cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipHole', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen'], force: [] },
+  { id: 'geschwungen', name: 'Geschwungen', params: {"cBend":60,"cBendProg":-25,"cTilt":30,"cWall":1.8,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cGap":9,"cOffX":4.5,"cRimD":4.6,"cWinOn":1,"cWinMode":0,"cBarsN":7,"cBarW":2.7,"cRingsN":5,"cStagger":35,"cTwist":45,"cSpine":5.5,"cPhase":0,"cWinR":3,"cEdgeR":1.2,"cSolidStart":3,"cLowN":0,"cSolidLow":31.5,"cSolidTip":2,"cCap":1.6,"cDome":1.2,"cTipHole":9.9,"cTipFlatD":14,"cTipFlatAng":-7,"fOn":1,"fTubeLen":7.5,"fWall":1.3,"fConeAng":20,"fConeLen":14}, keys: ['cBend', 'cBendProg', 'cTilt', 'cWall', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cGap', 'cOffX', 'cRimD', 'cWinOn', 'cWinMode', 'cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipHole', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen'], force: [] },
+  { id: 'flat', name: 'Flat-cage', params: {"cInLen":0,"cBend":0,"cBendProg":0,"cTilt":0,"cBulge":0,"cBulgeW":6,"cBulgeH":4,"cBulgeL":18,"cOffX":4,"cRimD":4.6,"cWinOn":1,"cWinMode":0,"cBarsN":6,"cBarW":3,"cRingsN":0,"cStagger":0,"cTwist":0,"cSpine":0,"cPhase":0,"cWinR":2.3,"cEdgeR":1.2,"cSolidStart":1,"cLowN":0,"cSolidLow":31.5,"cSolidTip":0.5,"cCap":1.6,"cDome":0,"cTipFlatD":14,"cTipFlatAng":-7,"fOn":1,"fTubeLen":7.3,"fWall":1.45,"fConeAng":20,"fConeLen":14.5}, keys: ['cBend', 'cBendProg', 'cTilt', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cOffX', 'cRimD', 'cWinOn', 'cWinMode', 'cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen', 'cInLen'], force: ['cInLen', 'cBend', 'cBendProg', 'cTilt', 'cBulge', 'cBulgeW', 'cBulgeH', 'cBulgeL', 'cOffX', 'cRimD', 'cWinOn', 'cWinMode', 'cBarsN', 'cBarW', 'cStagger', 'cRingsN', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidLow', 'cSolidTip', 'cCap', 'cDome', 'cTipFlatD', 'cTipFlatAng', 'fOn', 'fTubeLen', 'fWall', 'fConeAng', 'fConeLen'] },
 ];
 for (const k in STD_PARAMS) if (k in DEF && k !== 'fitTest') DEF[k] = STD_PARAMS[k];
 applyBase(DEF);
@@ -2994,10 +3336,10 @@ DEF.fitTest = 0; META.fitTest = { k: 'fitTest', label: 'Passungstest (nur Schlos
 /* Nutzermaße + Käfig-Varianten (v7.5)
    Käfig-Schlüssel: alle Regler aus B + Innenlänge + Käfig-Innendurchmesser; A, C, D, E und der A-Ring-Ø gehören nie zum Käfig.
    Nutzermaß ab Werk: G, A, C, D, E + die abhängigen Käfig-Innenmaße (frei änderbar, auch für jeden B-Regler). */
-const GROUP_OF = {}; for (const g of GROUPS) for (const p of g.params) GROUP_OF[p[0]] = g.id;
 const B_KEYS = Object.keys(GROUP_OF).filter(k => GROUP_OF[k] === 'B');
 const CAGE_KEYS = [...B_KEYS, 'cInLen', 'gCageD'];
-const UM_DEFAULT = Object.keys(GROUP_OF).filter(k => 'GACDE'.includes(GROUP_OF[k]) || (BASE_DEP[k] && GROUP_OF[k] === 'B'));
+const NUR_EINSTELLUNG = (k) => k.startsWith('txt');         // eigene Beschriftung: nie in Käfig-Varianten, in Nutzermaßen nur mit Haken „Beschriftung mitspeichern“
+const UM_DEFAULT = Object.keys(GROUP_OF).filter(k => !NUR_EINSTELLUNG(k) && ('GACDE'.includes(GROUP_OF[k]) || (BASE_DEP[k] && GROUP_OF[k] === 'B')));
 const FACTORY_UM = [{ id: 'std', name: 'Standard', factory: true, params: Object.assign({}, DEF), keys: STD_KEYS.filter(k => k in DEF) }];
 /* Werks-Käfig-Varianten (fest in der HTML; params = Abweichungen vom Standard).
    v7.11: Standard + Gitter, Geschwungen, Flat-cage – mit den Schlüsseln („setzt die Variante“) und Vorrang-Schlüsseln („überschreibt Nutzermaß“) der Vorlage. */
@@ -3007,6 +3349,61 @@ const FACTORY_VARIANTS = [
 ].map(v => ({ id: v.id, name: v.name, factory: true, params: Object.assign({}, DEF, v.params),
   keys: (v.keys || B_KEYS).filter(k => k in DEF), force: (v.force || []).filter(k => k in DEF) }));
 let params = Object.assign({}, DEF);
+
+/* ================= Modell-Beschreibung: alles, was die gemeinsame Oberfläche über Käfig & Ring wissen muss =================
+   Aufbau und Pflichtfelder: doku/NEUES-MODELL.md */
+const MODELL = {
+  id: 'kaefig-ring',
+  stlKopf: 'CageSmith',
+  // zeigen = Haken in der 3D-Ansicht, hebt = folgt dem Regler „Explosion“, hilfsteil = nicht drucken (ohne Gewicht, nicht in „Beide“)
+  teile: [
+    { id: 'ring', name: 'Ring', zeigen: 'showRing', linie: '#4f7fa0', design: { farbe: '#3a3d42', material: 'matt' }, material: { color: 0x4f7fa0, roughness: 0.55, metalness: 0.05 } },
+    { id: 'cage', name: 'Käfig', zeigen: 'showCage', hebt: true, linie: '#b07e52', design: { farbe: '#3a3d42', material: 'matt' }, akzent: { name: 'Schrift', farbe: '#d4a63a', material: 'seide' }, material: { color: 0xc9a27e, roughness: 0.6, metalness: 0.0 } },
+    { id: 'dummy', name: 'Schloss', zeigen: 'showDummy', hilfsteil: true, linie: '#c0392b', design: { farbe: '#b9bcc0', material: 'metall' }, material: { color: 0xc0392b, roughness: 0.5, metalness: 0.1, transparent: true, opacity: 0.75 } },
+  ],
+  kamera: { ziel: [-30, 0, 20], r: 190, th: -2.2, ph: 1.05 },
+  dateiEinstellungen: I18N.en ? 'cagesmith-settings.json' : 'cagesmith-einstellungen.json',
+  dateiTeil: (part, h) => fileNameRaw(part, h),
+  altFelder: ['cLen'],                                     // alte Schlüssel, die beim Laden erhalten bleiben (Umrechnung nach dem ersten Ergebnis)
+  umrechnen: (o) => migrate(o),                            // ältere Einstellungsdateien
+  nachLaden: (ver) => { if (rnGeo(ver)) rnBox(rnT().file(ver), rnHTML(ver, true), rnT().warn); },   // ältere Datei: geänderte Formen/Passung melden
+  vonHand: (k) => markCustom(k),                           // Regler von Hand geändert (null = alle)
+  nachSchalten: (k, v) => { if (k === 'lExt' && v) extPresetAsk(); if (k.startsWith('txt')) textGeschaltet(k, v); },
+  frage: () => wandFrage,                                  // nächste Vorschau soll modellVorschlag() mitrechnen
+  nachSync: () => { const fc = $('#fitChk'); if (fc) fc.checked = !!+params.fitTest; },
+  zusatzLabel: (k) => k === 'cInLen' ? ' <small class="drv" id="drvAxis"></small>' : '',
+  nachErgebnis: (m, job) => {
+    if (m.vorschlag !== undefined) wandAnbieten(m.vorschlag);
+    if (!m.derived || m.derived.Li == null) return;        // getriebene Achslänge anzeigen; Alt-Datei (cLen) -> Innenlänge übernehmen
+    const el = $('#drvAxis'); if (el) el.textContent = '→ Achse ' + fmtDE(m.derived.L) + ' mm';
+    if (params.cLen != null && job.params && job.params.cLen != null) { params.cInLen = +m.derived.Li.toFixed(2); delete params.cLen; syncUI(); }
+  },
+  exportHinweis: () => !+params.fitTest,                   // einmaliger Hinweis vor dem ersten Export (nicht beim Passungstest)
+  sprachMerken: () => sprachMerken(), sprachHolen: (s) => sprachHolen(s),
+};
+/* Regler nur zeigen, wenn sie wirken (Wert bleibt erhalten) */
+const SHOW = {
+  rSlotW: (p) => !+p.rFlat && +p.rSlot, rSlotAng: (p) => !+p.rFlat && +p.rSlot, rSlotLock: (p) => !+p.rFlat && !+p.lExt && p.rSlotPct >= 100,
+  ...Object.fromEntries(['rTubeD', 'rWall', 'rSlot', 'rSlotPct'].map(k => [k, (p) => !+p.rFlat])),
+  ...Object.fromEntries(['rPH', 'rPW', 'rPR', 'rPBend', 'rPRot'].map(k => [k, (p) => +p.rFlat])),
+  cBulgeW: (p) => +p.cBulge, cBulgeH: (p) => +p.cBulge, cBulgeL: (p) => +p.cBulge,
+  cSolidLow: (p) => +p.cWinOn && p.cLowN > 0, cRingsLow: (p) => +p.cWinOn && +p.cWinMode === 1, cTipFlatAng: (p) => p.cTipFlatD > 0 && +p.cDome >= 0.3, cTipFlatD: (p) => +p.cDome >= 0.3,
+  ...Object.fromEntries(['cBarsN', 'cBarW', 'cRingsN', 'cWinMode', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cWinMinL', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidTip'].map(k => [k, (p) => +p.cWinOn])),
+  fOn: (p) => p.cTipHole > 0, fTubeLen: (p) => p.cTipHole > 0 && +p.fOn, fWall: (p) => p.cTipHole > 0 && +p.fOn,
+  fConeAng: (p) => p.cTipHole > 0 && +p.fOn, fConeLen: (p) => p.cTipHole > 0 && +p.fOn,
+  lCamAng: (p) => !+p.lExt && p.lLobeLen > 0, lAxisDz: (p) => !+p.rFlat && !+p.lExt, lShD: (p) => +p.lExt, lShDz: (p) => +p.lExt,
+  ...Object.fromEntries(['lBoreD', 'lTabW', 'lTabHt', 'lTabR', 'lCamLen', 'lCamTabW', 'lCamTabHt', 'lLobeLen', 'lSide', 'lEndM'].map(k => [k, (p) => !+p.lExt])),
+  txtVorl: (p) => +p.txtOn, txtA: (p) => +p.txtOn, txtB: (p) => +p.txtOn, txtAM: (p) => +p.txtOn && p.txtA, txtBM: (p) => +p.txtOn && p.txtB,
+  ...Object.fromEntries(['txtH', 'txtW', 'txtT', 'txtRund', 'txtDreh'].map(k => [k, (p) => +p.txtOn && ((p.txtA && +p.txtAM) || (p.txtB && +p.txtBM))])),
+  hBack: (p) => +p.cSkirt, hChamLowAng: (p) => p.hChamLow > 0,
+};
+function fileNameRaw(part, h) {
+  const p = params, E = I18N.en; const t = (E ? 'cl' : 'sp') + p.tBore.toFixed(2).replace('.', '');   // Dateinamen je Sprache (v7.12)
+  const fit = +p.fitTest ? (E ? '_fittest' : '_passtest') : '';
+  if (part === 'ring') return `cagesmith_ring_${p.rInW}x${p.rInL}_W${p.rBendY}_${t}${fit}_r${h}.stl`;
+  if (part === 'cage') return `cagesmith_${E ? 'cage' : 'kaefig'}_D${p.cInD}_L${lastDerived && lastDerived.Li != null ? lastDerived.Li.toFixed(1) : p.cInLen}_W${p.cBend}${+p.fOn ? (E ? '_funnel' : '_trichter') : ''}_${t}${fit}_r${h}.stl`;
+  return `cagesmith_${E ? 'lock' : 'schloss'}_dummy_D${p.lBoreD}_r${h}.stl`;
+}
 
 /* ================= UI ================= */
 const $ = (s) => document.querySelector(s);
@@ -3051,18 +3448,30 @@ function buildUI() {
       if (m.type === 'bool') {
         const r = document.createElement('div'); r.className = 'row';
         r.innerHTML = `${TH(m.k)}<label class="chk" style="margin:0"><input type="checkbox"> ${m.label}</label>`;
-        const cb = r.querySelector('input'); cb.addEventListener('change', () => { setParam(m.k, cb.checked ? 1 : 0); if (m.k === 'lExt' && cb.checked) extPresetAsk(); });
+        const cb = r.querySelector('input'); cb.addEventListener('change', () => { setParam(m.k, cb.checked ? 1 : 0); if (MODELL.nachSchalten) MODELL.nachSchalten(m.k, cb.checked); });
         inputs[m.k] = { set: (v) => { cb.checked = !!+v; } };
+        rowEl[m.k] = r; hookTip(r, m); body.appendChild(r);
+      } else if (m.type === 'text') {
+        const r = document.createElement('div'); r.className = 'row';
+        r.innerHTML = `${TH(m.k)}<label>${m.label}</label><input type="text" class="txt" maxlength="${m.max}" autocomplete="off" spellcheck="false" aria-label="${m.label}">`;
+        const t = r.querySelector('input'); t.addEventListener('input', () => setParam(m.k, t.value));
+        t.addEventListener('change', () => { if (MODELL.nachSchalten) MODELL.nachSchalten(m.k, t.value); });
+        if (m.zeichen) {                                   // Knöpfe für Sonderzeichen: an der Schreibmarke einfügen
+          const z = document.createElement('div'); z.className = 'zeichen'; z.setAttribute('translate', 'no');
+          for (const c of m.zeichen) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.addEventListener('click', () => { if (t.value.length + c.length > m.max) return; t.setRangeText(c, t.selectionStart, t.selectionEnd, 'end'); t.focus(); setParam(m.k, t.value); }); z.appendChild(b); }
+          r.appendChild(z);
+        }
+        inputs[m.k] = { set: (v) => { v = String(v == null ? '' : v); if (t.value !== v) t.value = v; } };
         rowEl[m.k] = r; hookTip(r, m); body.appendChild(r);
       } else if (m.type === 'select') {
         const r = document.createElement('div'); r.className = 'row';
         r.innerHTML = `${TH(m.k)}<label>${m.label}</label><select>${m.opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`;
-        const s = r.querySelector('select'); s.addEventListener('change', () => setParam(m.k, +s.value));
+        const s = r.querySelector('select'); s.addEventListener('change', () => { const v = +s.value; setParam(m.k, v); if (MODELL.nachSchalten) MODELL.nachSchalten(m.k, v); });
         inputs[m.k] = { set: (v) => { s.value = String(v); } };
         rowEl[m.k] = r; hookTip(r, m); body.appendChild(r);
       } else {
         const d = document.createElement('div'); d.className = 'p';
-        d.innerHTML = `${TH(m.k) || '<span class="th" style="visibility:hidden"></span>'}<div class="lbl">${m.label}${m.hint ? ` <small>(${m.hint})</small>` : ''}${m.k === 'cInLen' ? ' <small class="drv" id="drvAxis"></small>' : ''}</div><input type="number" step="${m.step}"><input type="range" min="${m.min}" max="${m.max}" step="${m.step}">`;
+        d.innerHTML = `${TH(m.k) || '<span class="th" style="visibility:hidden"></span>'}<div class="lbl">${m.label}${m.hint ? ` <small>(${m.hint})</small>` : ''}${MODELL.zusatzLabel ? MODELL.zusatzLabel(m.k) : ''}</div><input type="number" step="${m.step}"><input type="range" min="${m.min}" max="${m.max}" step="${m.step}">`;
         const num = d.querySelector('input[type=number]'), rng = d.querySelector('input[type=range]');
         rng.addEventListener('input', () => { num.value = fmt(rng.value, m.step); setParam(m.k, +rng.value); });
         num.addEventListener('change', () => { const v = parseFloat(String(num.value).replace(',', '.')); if (isFinite(v)) { rng.value = v; setParam(m.k, v); } });
@@ -3090,35 +3499,21 @@ function buildUI() {
   $('#side').addEventListener('scroll', hideTip);
   syncUI();
 }
-/* Regler nur zeigen, wenn sie wirken (Wert bleibt erhalten) */
 const rowEl = {};
-const SHOW = {
-  rSlotW: (p) => !+p.rFlat && +p.rSlot, rSlotAng: (p) => !+p.rFlat && +p.rSlot, rSlotLock: (p) => !+p.rFlat && !+p.lExt && p.rSlotPct >= 100,
-  ...Object.fromEntries(['rTubeD', 'rWall', 'rSlot', 'rSlotPct'].map(k => [k, (p) => !+p.rFlat])),
-  ...Object.fromEntries(['rPH', 'rPW', 'rPR', 'rPBend', 'rPRot'].map(k => [k, (p) => +p.rFlat])),
-  cBulgeW: (p) => +p.cBulge, cBulgeH: (p) => +p.cBulge, cBulgeL: (p) => +p.cBulge,
-  cSolidLow: (p) => +p.cWinOn && p.cLowN > 0, cTipFlatAng: (p) => p.cTipFlatD > 0 && +p.cDome >= 0.3, cTipFlatD: (p) => +p.cDome >= 0.3,
-  ...Object.fromEntries(['cBarsN', 'cBarW', 'cRingsN', 'cStagger', 'cTwist', 'cSpine', 'cPhase', 'cWinR', 'cWinMinL', 'cEdgeR', 'cSolidStart', 'cLowN', 'cSolidTip'].map(k => [k, (p) => +p.cWinOn])),
-  fOn: (p) => p.cTipHole > 0, fTubeLen: (p) => p.cTipHole > 0 && +p.fOn, fWall: (p) => p.cTipHole > 0 && +p.fOn,
-  fConeAng: (p) => p.cTipHole > 0 && +p.fOn, fConeLen: (p) => p.cTipHole > 0 && +p.fOn,
-  lCamAng: (p) => !+p.lExt && p.lLobeLen > 0, lAxisDz: (p) => !+p.rFlat && !+p.lExt, lShD: (p) => +p.lExt, lShDz: (p) => +p.lExt,
-  ...Object.fromEntries(['lBoreD', 'lTabW', 'lTabHt', 'lTabR', 'lCamLen', 'lCamTabW', 'lCamTabHt', 'lLobeLen', 'lSide', 'lEndM'].map(k => [k, (p) => !+p.lExt])),
-  hBack: (p) => +p.cSkirt, hChamLowAng: (p) => p.hChamLow > 0,
-};
 function updVis() { for (const k in SHOW) if (rowEl[k]) rowEl[k].style.display = SHOW[k](params) ? "" : "none"; }
-function syncUI() { applyBase(params); for (const k in inputs) inputs[k].set(params[k]); updVis(); updOvNotes(); const fc = $('#fitChk'); if (fc) fc.checked = !!+params.fitTest; }
+function syncUI() { applyBase(params); for (const k in inputs) inputs[k].set(params[k]); updVis(); updOvNotes(); if (MODELL.nachSync) MODELL.nachSync(); }
 function setParam(k, v) {
   params[k] = v;
-  if (k === 'gCageD' || k === 'gRingD') { applyBase(params); syncUI(); }
+  if (Object.values(BASE_DEP).some(b => b[0] === k)) { applyBase(params); syncUI(); }
   else { if (inputs[k]) inputs[k].set(v); updVis(); updOvNotes(); }
-  markCustom(k);
+  if (MODELL.vonHand) MODELL.vonHand(k);
   schedulePreview();
 }
 /* Überschreiben eines abhängigen Maßes ein/aus (aus: Wert springt auf den Grundwert zurück) */
 function setOverride(k, on) {
   params['ov_' + k] = on ? 1 : 0;
   applyBase(params); syncUI();
-  markCustom(k);
+  if (MODELL.vonHand) MODELL.vonHand(k);
   schedulePreview();
 }
 /* Hinweis unter den Grundwerten: welche Maße überschrieben sind (Soll/Ist), Klick springt zum Regler */
@@ -3171,7 +3566,7 @@ function pump() {
   if (busy || !queue.length) return;
   const job = queue.shift(); busy = job; job.id = ++jobSeq;
   if (job.job === 'preview') lastPreviewId = job.id;
-  worker.postMessage({ type: 'build', id: job.id, job: job.job, params: job.params, h: job.h, parts: job.parts, drawing: job.drawing, simp: job.simp || 0 });
+  worker.postMessage({ type: 'build', id: job.id, job: job.job, params: job.params, h: job.h, parts: job.parts, drawing: job.drawing, simp: job.simp || 0, frage: !!job.frage });
   setStatus((job.job === 'export' ? 'Export ' : 'Berechne ') + job.parts.join(' + ') + ' @ ' + job.h + ' mm …', 0.02);
 }
 let tmr = null;
@@ -3181,8 +3576,8 @@ function schedulePreview(now) {
     queue = queue.filter(j => j.job !== 'preview');
     if (busy && busy.job === 'preview') newWorker();
     const h = +$('#prevRes').value, hf = +$('#fineRes').value;
-    const parts = ['ring', 'cage', 'dummy'];
-    queue.push({ job: 'preview', stage: 'coarse', params: Object.assign({}, params), h, parts, drawing: !(hf > 0) });
+    const parts = MODELL.teile.map(t => t.id);
+    queue.push({ job: 'preview', stage: 'coarse', params: Object.assign({}, params), h, parts, drawing: !(hf > 0), frage: !!(MODELL.frage && MODELL.frage()) });
     if (hf > 0) queue.push({ job: 'preview', stage: 'fine', params: Object.assign({}, params), h: hf, parts, drawing: true });
     pump();
   }, now ? 0 : 160);
@@ -3194,10 +3589,12 @@ function onWorker(e) {
   const job = busy; busy = null;
   if (m.type === 'result' && job) {
     if (job.job === 'preview') showResult(m, job);
-    else if (job.job === 'export') doExport(m, job);
+    else if (job.job === 'export') { doExport(m, job).then(() => fertigMelden(m, job)); pump(); return; }
   }
+  fertigMelden(m, job); pump();
+}
+function fertigMelden(m, job) {
   if (!busy && !queue.length) setStatus('fertig (' + (m.ms / 1000).toFixed(1) + ' s, Raster ' + m.h + ' mm)' + (job && job.job === 'export' && lastExpInfo ? ' · ' + lastExpInfo : ''), 1);
-  pump();
 }
 
 /* ================= three.js ================= */
@@ -3210,26 +3607,22 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xe6e9ec);
 const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
 camera.up.set(0, 0, 1);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.75));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.75); scene.add(hemi);
 const dl1 = new THREE.DirectionalLight(0xffffff, 0.75); dl1.position.set(-80, 120, 160); scene.add(dl1);
 const dl2 = new THREE.DirectionalLight(0xffffff, 0.35); dl2.position.set(120, -80, -40); scene.add(dl2);
 const grid = new THREE.GridHelper(200, 20, 0xb9bec4, 0xd3d7db); grid.rotation.x = Math.PI / 2; scene.add(grid);
 const axes = new THREE.AxesHelper(12); scene.add(axes);
 const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
-const mats = {
-  ring: new THREE.MeshStandardMaterial({ color: 0x4f7fa0, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide }),
-  cage: new THREE.MeshStandardMaterial({ color: 0xc9a27e, roughness: 0.6, metalness: 0.0, side: THREE.DoubleSide }),
-  dummy: new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.5, metalness: 0.1, transparent: true, opacity: 0.75, side: THREE.DoubleSide }),
-};
+const mats = Object.fromEntries(MODELL.teile.map(t => [t.id, new THREE.MeshStandardMaterial(Object.assign({ side: THREE.DoubleSide }, t.material))]));
 const meshes = {};
 let lastResult = null;
-const orbit = { target: new THREE.Vector3(-30, 0, 20), r: 190, th: -2.2, ph: 1.05 };
+const orbit = { target: new THREE.Vector3(...MODELL.kamera.ziel), r: MODELL.kamera.r, th: MODELL.kamera.th, ph: MODELL.kamera.ph };
 function placeCam() {
   const { target: t, r, th, ph } = orbit;
   camera.position.set(t.x + r * Math.sin(ph) * Math.cos(th), t.y + r * Math.sin(ph) * Math.sin(th), t.z + r * Math.cos(ph));
   camera.lookAt(t); render();
 }
-function resetCam() { orbit.target.set(-30, 0, 20); orbit.r = 190; orbit.th = -2.2; orbit.ph = 1.05; if (lastResult) fitTarget(); placeCam(); }
+function resetCam() { const k = MODELL.kamera; orbit.target.set(...k.ziel); orbit.r = k.r; orbit.th = k.th; orbit.ph = k.ph; if (lastResult) fitTarget(); placeCam(); }
 function fitTarget() {
   const bb = new THREE.Box3();
   for (const k in meshes) if (meshes[k].visible && meshes[k].geometry.boundingBox) bb.union(meshes[k].geometry.boundingBox);
@@ -3262,20 +3655,99 @@ new ResizeObserver(resize).observe(v3d);
 let rq = false;
 function render() { if (rq) return; rq = true; requestAnimationFrame(() => { rq = false; renderer.render(scene, camera); }); }
 function applyVis() {
-  if (meshes.ring) meshes.ring.visible = $('#showRing').checked;
-  if (meshes.cage) { meshes.cage.visible = $('#showCage').checked; meshes.cage.position.z = +$('#explode').value; }
-  if (meshes.dummy) meshes.dummy.visible = $('#showDummy').checked;
+  for (const t of MODELL.teile) {
+    const g = meshes[t.id]; if (!g) continue;
+    if (t.zeigen) g.visible = $('#' + t.zeigen).checked;
+    if (t.hebt) g.position.z = +$('#explode').value;
+  }
   const mode = $('#clipMode').value, pos = +$('#clipPos').value; $('#clipVal').textContent = pos;
   const planes = mode === 'none' ? [] : [clipPlane];
   if (mode === 'y') clipPlane.set(new THREE.Vector3(0, -1, 0), pos);
   if (mode === 'x') clipPlane.set(new THREE.Vector3(-1, 0, 0), pos);
   if (mode === 'z') clipPlane.set(new THREE.Vector3(0, 0, -1), pos);
-  for (const k in mats) { mats[k].clippingPlanes = planes; mats[k].needsUpdate = true; }
+  designAnwenden();
+  for (const m of [...Object.values(mats), ...(buehne ? Object.values(buehne.stoffe) : [])]) { m.clippingPlanes = planes; m.needsUpdate = true; }
   render();
 }
-['showRing', 'showCage', 'showDummy', 'clipMode'].forEach(id => $('#' + id).addEventListener('change', applyVis));
-['explode', 'clipPos'].forEach(id => $('#' + id).addEventListener('input', applyVis));
+[...MODELL.teile.map(t => t.zeigen), 'clipMode'].forEach(id => { if (id) $('#' + id).addEventListener('change', applyVis); });
+['explode', 'clipPos'].forEach(id => { const e = $('#' + id); if (e) e.addEventListener('input', applyVis); });
 $('#resetCam').addEventListener('click', resetCam);
+/* ================= Designvorschau: Farben und Materialien je Teil, weiches Licht, Schatten =================
+   MODELL.teile[].design = { farbe, material }, optional .akzent = { name, farbe, material } für die im Rechenkern
+   markierten Dreiecke (modellFarbe). Dieselben Farben nutzt der 3MF-Export. */
+const MATERIALIEN = {
+  matt: ['Matt', { roughness: 0.8, metalness: 0 }],
+  seide: ['Seidenglanz', { roughness: 0.38, metalness: 0.3 }],
+  glanz: ['Glänzend', { roughness: 0.3, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.12 }],
+  klar: ['Transparent', { roughness: 0.15, metalness: 0, clearcoat: 0.5, transparent: true, opacity: 0.4, depthWrite: false }],
+  metall: ['Metall', { roughness: 0.3, metalness: 1 }],
+};
+const FARBFELDER = [];                                     // { id, teil, akzent, name, farbe, material }
+for (const t of MODELL.teile) {
+  const f = (id, akzent, name, d) => FARBFELDER.push({ id, teil: t.id, akzent, name, farbe: d.farbe, material: d.material, fest: !!t.hilfsteil });
+  f(t.id, false, t.name, t.design || { farbe: t.linie, material: 'matt' });
+  if (t.akzent) f(t.id + 'Akzent', true, t.akzent.name, t.akzent);
+}
+const farbFeld = (teil, akzent) => FARBFELDER.find(f => f.teil === teil && f.akzent === akzent);
+const farbeVon = (f) => f.fest ? f.farbe : $('#farbe_' + f.id).value;
+const designAn = () => $('#design').checked;
+let buehne = null;
+for (const f of FARBFELDER) if (!f.fest) {
+  const r = document.createElement('div'); r.className = 'row'; r.id = 'design_' + f.id;
+  r.innerHTML = `<label for="mat_${f.id}">${f.name}</label><input type="color" id="farbe_${f.id}" value="${f.farbe}" title="Farbe" aria-label="Farbe"><select id="mat_${f.id}">${Object.entries(MATERIALIEN).map(([k, m]) => `<option value="${k}"${k === f.material ? ' selected' : ''}>${m[0]}</option>`).join('')}</select>`;
+  $('#designFarben').appendChild(r);
+}
+// Studio: Umgebung aus Leuchtflächen (für Spiegelungen), Verlauf, Schattenboden – erst beim ersten Einschalten
+function buehneBauen() {
+  const S = new THREE.Scene(), platte = (x, y, z, w, h, hell) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(hell, hell, hell), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); S.add(m); };
+  S.background = new THREE.Color(0.42, 0.43, 0.45);
+  platte(0, 0, 9, 9, 9, 2.6); platte(-10, -3, 3, 5, 8, 3); platte(6, 9, 3, 4, 7, 1.8); platte(8, -7, 2, 2, 8, 2.4); platte(0, 0, -9, 16, 16, 0.22);
+  const pm = new THREE.PMREMGenerator(renderer), umgebung = pm.fromScene(S, 0.03).texture; pm.dispose();
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), v = g.createLinearGradient(0, 0, 0, 256);
+  v.addColorStop(0, '#f4f4f2'); v.addColorStop(1, '#cfd1d3'); g.fillStyle = v; g.fillRect(0, 0, 4, 256);
+  const grund = new THREE.CanvasTexture(c); grund.encoding = THREE.sRGBEncoding;
+  const licht = new THREE.DirectionalLight(0xffffff, 0.8); licht.castShadow = true; licht.shadow.mapSize.set(2048, 2048); licht.shadow.radius = 6; licht.shadow.bias = -0.0004; licht.shadow.normalBias = 0.25;
+  const boden = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.ShadowMaterial({ opacity: 0.2 })); boden.receiveShadow = true;
+  scene.add(licht, licht.target, boden);
+  const stoffe = {}; for (const f of FARBFELDER) stoffe[f.id] = new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, envMapIntensity: 0.85 });
+  buehne = { umgebung, grund, licht, boden, stoffe, vorher: { hintergrund: scene.background, encoding: renderer.outputEncoding } };
+}
+function designStoffe() {
+  for (const f of FARBFELDER) {
+    const m = buehne.stoffe[f.id], w = MATERIALIEN[f.fest ? f.material : $('#mat_' + f.id).value][1];
+    Object.assign(m, { clearcoat: 0, clearcoatRoughness: 0, transparent: false, opacity: 1, depthWrite: true }, w);
+    m.color.set(farbeVon(f)).convertSRGBToLinear(); m.needsUpdate = true;
+  }
+}
+// Zustand der 3D-Ansicht an den Haken anpassen (aus = technische Ansicht wie bisher)
+function designAnwenden() {
+  const an = designAn(); $('#designFarben').style.display = an ? '' : 'none';
+  if (!an && !buehne) return;
+  if (!buehne) buehneBauen();
+  if (an) designStoffe();
+  scene.background = an ? buehne.grund : buehne.vorher.hintergrund; scene.environment = an ? buehne.umgebung : null;
+  renderer.outputEncoding = an ? THREE.sRGBEncoding : buehne.vorher.encoding;
+  renderer.shadowMap.enabled = an; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  for (const l of [hemi, dl1, dl2, grid, axes]) l.visible = !an;
+  buehne.licht.visible = buehne.boden.visible = an;
+  for (const t of MODELL.teile) {
+    const g = meshes[t.id]; if (!g) continue;
+    const a = farbFeld(t.id, true); g.castShadow = an; g.receiveShadow = an && !buehne.stoffe[t.id].transparent;
+    g.material = an ? [buehne.stoffe[t.id], buehne.stoffe[a ? a.id : t.id]] : mats[t.id];
+    if (a) $('#design_' + a.id).style.display = g.geometry.groups.length > 1 ? '' : 'none';
+  }
+  if (an) {                                                // Boden und Schattenbereich an die sichtbaren Teile anpassen
+    const bb = new THREE.Box3(); for (const k in meshes) if (meshes[k].visible) bb.union(meshes[k].geometry.boundingBox.clone().translate(meshes[k].position));
+    if (!bb.isEmpty()) {
+      const m = bb.getCenter(new THREE.Vector3()), r = bb.getSize(new THREE.Vector3()).length() / 2, L = buehne.licht, s = L.shadow.camera;
+      buehne.boden.position.set(m.x, m.y, bb.min.z - 0.3); L.target.position.copy(m); L.position.set(m.x - 1.1 * r, m.y - 0.9 * r, m.z + 2.6 * r);
+      s.left = s.bottom = -1.6 * r; s.right = s.top = 1.6 * r; s.near = 0.1; s.far = 6 * r; s.updateProjectionMatrix();
+    }
+  }
+}
+$('#design').addEventListener('change', applyVis);
+for (const f of FARBFELDER) if (!f.fest) for (const [id, ev] of [['farbe_', 'input'], ['farbe_', 'change'], ['mat_', 'change']]) $('#' + id + f.id).addEventListener(ev, applyVis);
 /* ================= 3D-Maus (SpaceMouse o. ä., WebHID: Chrome/Edge) ================= */
 // Der 3Dconnexion-Treiber schickt dem aktiven Fenster zusätzlich Mausrad-Ereignisse (Kippen = Rollen). Solange die 3D-Maus Daten liefert, werden sie verworfen.
 window.__smRep = 0;
@@ -3374,7 +3846,7 @@ window.addEventListener('wheel', (e) => { if (performance.now() - window.__smRep
   });
 })();
 /* Normalen mit Knickwinkel: scharfe Kanten bleiben scharf, gekrümmte Flächen glatt */
-function creaseGeometry(pos, idx, angDeg) {
+function creaseGeometry(pos, idx, angDeg, farbe) {
   const nt = idx.length / 3, nvv = pos.length / 3, ct = Math.cos(angDeg * Math.PI / 180);
   const fn = new Float32Array(nt * 3), fu = new Float32Array(nt * 3);
   for (let t = 0; t < nt; t++) {
@@ -3390,10 +3862,13 @@ function creaseGeometry(pos, idx, angDeg) {
   const fill = start.slice(0, nvv), lst = new Uint32Array(idx.length);
   for (let i = 0; i < idx.length; i++) lst[fill[idx[i]]++] = (i / 3) | 0;
   const P = new Float32Array(nt * 9), N = new Float32Array(nt * 9);
+  let n1 = 0; if (farbe) for (let t = 0; t < nt; t++) n1 += farbe[t];
+  let o0 = 0, o1 = nt - n1;                                // Dreiecke in Akzentfarbe ans Ende (eigene Gruppe)
   for (let t = 0; t < nt; t++) {
+    const ziel = farbe && farbe[t] ? o1++ : o0++;
     const fx = fu[t * 3], fy = fu[t * 3 + 1], fz = fu[t * 3 + 2];
     for (let c = 0; c < 3; c++) {
-      const v = idx[t * 3 + c], o = (t * 3 + c) * 3;
+      const v = idx[t * 3 + c], o = (ziel * 3 + c) * 3;
       P[o] = pos[v * 3]; P[o + 1] = pos[v * 3 + 1]; P[o + 2] = pos[v * 3 + 2];
       let sx = 0, sy = 0, sz = 0;
       for (let q = start[v]; q < start[v + 1]; q++) {
@@ -3406,23 +3881,21 @@ function creaseGeometry(pos, idx, angDeg) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  g.addGroup(0, (nt - n1) * 3, 0); if (n1) g.addGroup((nt - n1) * 3, n1 * 3, 1);
   return g;
 }
 let firstFit = true;
 function showResult(m, job) {
-  if (m.derived && m.derived.Li != null) {                  // getriebene Achslänge anzeigen; Alt-Datei (cLen) -> Innenlänge übernehmen
-    const el = $('#drvAxis'); if (el) el.textContent = '→ Achse ' + fmtDE(m.derived.L) + ' mm';
-    if (params.cLen != null && job.params && job.params.cLen != null) { params.cInLen = +m.derived.Li.toFixed(2); delete params.cLen; syncUI(); }
-  }
+  if (MODELL.nachErgebnis) MODELL.nachErgebnis(m, job);
   lastResult = m;
   for (const k of Object.keys(m.parts)) {
     const r = m.parts[k];
-    const g = creaseGeometry(r.positions, r.index, 38);
+    const g = creaseGeometry(r.positions, r.index, 38, r.farbe);
     g.computeBoundingBox();
     if (meshes[k]) { meshes[k].geometry.dispose(); meshes[k].geometry = g; }
     else { meshes[k] = new THREE.Mesh(g, mats[k]); scene.add(meshes[k]); }
   }
-  let zmin = 1e9; for (const k in m.parts) if (m.parts[k].bbox && k !== 'dummy') zmin = Math.min(zmin, m.parts[k].bbox[2]);
+  let zmin = 1e9; for (const t of MODELL.teile) { const k = t.id; if (!t.hilfsteil && m.parts[k] && m.parts[k].bbox) zmin = Math.min(zmin, m.parts[k].bbox[2]); }
   grid.position.z = isFinite(zmin) ? zmin - 0.5 : 0;
   applyVis();
   if (firstFit) { firstFit = false; fitTarget(); placeCam(); }
@@ -3432,12 +3905,12 @@ function showResult(m, job) {
 function summarizeParts(m) { const o = {}; for (const k in m.parts) o[k] = { bbox: m.parts[k].bbox, volume: m.parts[k].volume }; return o; }
 function updateStats(m) {
   const rows = [];
-  const name = { ring: 'Ring', cage: 'Käfig', dummy: 'Schloss' };
-  for (const k of ['ring', 'cage', 'dummy']) {
+  for (const t of MODELL.teile) {
+    const k = t.id;
     const r = m.parts[k]; if (!r) continue;
     const b = r.bbox; const dims = b ? `${fmtDE(b[3] - b[0])} × ${fmtDE(b[4] - b[1])} × ${fmtDE(b[5] - b[2])}` : '–';
     const vol = Math.abs(r.volume) / 1000;
-    rows.push(`<b>${name[k]}</b> ${dims} mm · ${fmtDE(vol, 2)} cm³${k !== 'dummy' ? ` · ≈${fmtDE(vol * 1.24, 1)} g PLA` : ''} · ${(r.index.length / 3 / 1000).toFixed(0)}k Δ`);
+    rows.push(`<b>${t.name}</b> ${dims} mm · ${fmtDE(vol, 2)} cm³${!t.hilfsteil ? ` · ≈${fmtDE(vol * 1.24, 1)} g PLA` : ''} · ${(r.index.length / 3 / 1000).toFixed(0)}k Δ`);
   }
   const W = (m.derived && m.derived.warn) || [];
   for (const w of W) rows.push(`<span style="color:#b4562b">⚠ ${w}</span>`);
@@ -3468,7 +3941,7 @@ $('#fineRes').addEventListener('change', () => schedulePreview(true));
 
 /* ================= Zeichnung (SVG) ================= */
 let lastDrawing = null, lastDerived = null, lastParts = null;
-const COL = { ring: '#4f7fa0', cage: '#b07e52', dummy: '#c0392b' };
+const COL = Object.fromEntries(MODELL.teile.map(t => [t.id, t.linie]));
 function pathOf(lines, flip) {
   let s = '';
   for (const l of lines) {
@@ -3644,14 +4117,51 @@ function drawAll() {
   $('#draw').innerHTML = out.join('');
 }
 
-let rdT = null;
-new ResizeObserver(() => { clearTimeout(rdT); rdT = setTimeout(drawAll, 150); }).observe($('#draw'));
-
+/* ================= 3MF mit Farben =================
+   Je Dreieck doppelt markiert: Standardfarbe (m:colorgroup, pid/p1) und Filament-Bemalung (paint_color für Bambu Studio und OrcaSlicer,
+   slic3rpe:mmu_segmentation für PrusaSlicer). „8“ = Filament 2, ohne Angabe = Filament des Objekts. */
+const CRC = (() => { const T = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; T[i] = c >>> 0; } return T; })();
+function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+// ZIP aus [[Name, Textstücke]]; gepackt, wenn der Browser es kann
+async function zipBlob(dateien) {
+  const out = [], verz = []; let pos = 0;
+  for (const [name, stuecke] of dateien) {
+    const roh = new Blob(stuecke), b = new Uint8Array(await roh.arrayBuffer()), crc = crc32(b), n = new TextEncoder().encode(name); let art = 0, dat = b;
+    try { dat = new Uint8Array(await new Response(roh.stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); art = 8; } catch (e) { dat = b; }   // älterer Browser: ungepackt
+    const kopf = (zentral) => {
+      const v = new DataView(new ArrayBuffer(zentral ? 46 : 30)); let o = 0; const u16 = (x) => { v.setUint16(o, x, true); o += 2; }, u32 = (x) => { v.setUint32(o, x, true); o += 4; };
+      u32(zentral ? 0x02014b50 : 0x04034b50); if (zentral) u16(20); u16(20); u16(0); u16(art); u16(0); u16(0x21); u32(crc); u32(dat.length); u32(b.length); u16(n.length); u16(0);
+      if (zentral) { u16(0); u16(0); u16(0); u32(0); u32(pos); } return v.buffer;
+    };
+    verz.push(kopf(true), n); out.push(kopf(false), n, dat); pos += 30 + n.length + dat.length;
+  }
+  const vl = verz.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, dateien.length, true); e.setUint16(10, dateien.length, true); e.setUint32(12, vl, true); e.setUint32(16, pos, true);
+  return new Blob([...out, ...verz, e.buffer], { type: 'model/3mf' });
+}
+function modell3mf(r, teil) {
+  const p = r.positions, ix = r.index, F = r.farbe, S = [], a = farbFeld(teil, true), xml = (s) => s.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const farben = [farbeVon(farbFeld(teil, false))]; if (F && a) farben.push(farbeVon(a));
+  S.push('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02" xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06">\n'
+    + `<metadata name="Application">${xml(MODELL.stlKopf)}</metadata>\n<resources>\n<m:colorgroup id="1">${farben.map(c => `<m:color color="${c.toUpperCase()}FF"/>`).join('')}</m:colorgroup>\n<object id="2" type="model" name="${xml(I18N.t(MODELL.teile.find(t => t.id === teil).name))}" pid="1" pindex="0"><mesh><vertices>\n`);
+  const z = (v) => String(+v.toFixed(5)); let s = '';
+  const voll = () => { if (s.length > 1e6) { S.push(s); s = ''; } };
+  for (let i = 0; i < p.length; i += 3) { s += `<vertex x="${z(p[i])}" y="${z(p[i + 1])}" z="${z(p[i + 2])}"/>\n`; voll(); }
+  s += '</vertices><triangles>\n';
+  for (let i = 0, t = 0; i < ix.length; i += 3, t++) { s += `<triangle v1="${ix[i]}" v2="${ix[i + 1]}" v3="${ix[i + 2]}"${F && a && F[t] ? ' pid="1" p1="1" paint_color="8" slic3rpe:mmu_segmentation="8"' : ''}/>\n`; voll(); }
+  const b = r.bbox;                                        // Lage wie in der STL, nur in den positiven Bereich geschoben
+  S.push(s, `</triangles></mesh></object>\n</resources>\n<build><item objectid="2" transform="1 0 0 0 1 0 0 0 1 ${z(-b[0])} ${z(-b[1])} ${z(-b[2])}"/></build>\n</model>\n`);
+  return zipBlob([
+    ['[Content_Types].xml', ['<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>']],
+    ['_rels/.rels', ['<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>']],
+    ['3D/3dmodel.model', S],
+  ]);
+}
 /* ================= Export ================= */
 function stlBinary(r, name) {
   const idx = r.index, pos = r.positions, nt = idx.length / 3;
   const buf = new ArrayBuffer(84 + nt * 50), dv = new DataView(buf);
-  const head = ('CageSmith ' + name).slice(0, 79);
+  const head = (MODELL.stlKopf + ' ' + name).slice(0, 79);
   for (let i = 0; i < head.length; i++) dv.setUint8(i, head.charCodeAt(i) & 0x7f);
   dv.setUint32(80, nt, true);
   let o = 84;
@@ -3672,14 +4182,7 @@ function withStamp(name) {
   const ts = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes());
   return /\.[a-z0-9]+$/i.test(name) ? name.replace(/(\.[a-z0-9]+)$/i, '_' + ts + '$1') : name + '_' + ts;
 }
-function fileName(part, h) { return withStamp(fileNameRaw(part, h)); }
-function fileNameRaw(part, h) {
-  const p = params, E = I18N.en; const t = (E ? 'cl' : 'sp') + p.tBore.toFixed(2).replace('.', '');   // Dateinamen je Sprache (v7.12)
-  const fit = +p.fitTest ? (E ? '_fittest' : '_passtest') : '';
-  if (part === 'ring') return `cagesmith_ring_${p.rInW}x${p.rInL}_W${p.rBendY}_${t}${fit}_r${h}.stl`;
-  if (part === 'cage') return `cagesmith_${E ? 'cage' : 'kaefig'}_D${p.cInD}_L${lastDerived && lastDerived.Li != null ? lastDerived.Li.toFixed(1) : p.cInLen}_W${p.cBend}${+p.fOn ? (E ? '_funnel' : '_trichter') : ''}_${t}${fit}_r${h}.stl`;
-  return `cagesmith_${E ? 'lock' : 'schloss'}_dummy_D${p.lBoreD}_r${h}.stl`;
-}
+function fileName(part, h) { return withStamp(MODELL.dateiTeil(part, h)); }
 function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -3688,7 +4191,7 @@ function download(blob, name) {
    Chrome/Edge: Systemdialog „Speichern unter“ (merkt sich je Dateiart den zuletzt benutzten Ordner).
    Andere Browser: Name abfragen, dann normaler Download (Ordner nach Browser-Einstellung). */
 const CAN_PICK = typeof window.showSaveFilePicker === 'function';
-const FTYPES = { stl: { description: I18N.t('STL-Datei'), accept: { 'model/stl': ['.stl'] } }, json: { description: I18N.t('JSON-Datei'), accept: { 'application/json': ['.json'] } } };
+const FTYPES = { stl: { description: I18N.t('STL-Datei'), accept: { 'model/stl': ['.stl'] } }, '3mf': { description: I18N.t('3MF-Datei'), accept: { 'model/3mf': ['.3mf'] } }, json: { description: I18N.t('JSON-Datei'), accept: { 'application/json': ['.json'] } } };
 // kleiner Rückfrage-Dialog: liefert true bei „weiter“ (neuer Klick = Nutzeraktion für den nächsten Systemdialog)
 function askClick(text, ok) {
   return new Promise((res) => {
@@ -3717,7 +4220,7 @@ async function pickTarget(name, kind, pid) {
   }
   let n = prompt('Dateiname (der Ordner richtet sich nach der Browser-Einstellung für Downloads):', name);
   if (!n || !(n = n.trim())) return null;
-  const ext = kind === 'stl' ? '.stl' : '.json';
+  const ext = '.' + kind;
   if (!n.toLowerCase().endsWith(ext)) n += ext;
   return { name: n };
 }
@@ -3730,29 +4233,34 @@ async function saveAs(blob, name, kind, pid) {
   try { return await writeTarget(t, blob); } catch (e) { alert('Speichern fehlgeschlagen: ' + e.message); return null; }
 }
 let lastExpInfo = '';
-function doExport(m, job) {
+async function doExport(m, job) {
   const info = [];
   for (const k of job.parts) {
-    const r = m.parts[k]; if (!r) continue; const bl = stlBinary(r, k);
-    const t = (job.targets && job.targets[k]) || { name: fileName(k, m.h) };
+    const r = m.parts[k]; if (!r) continue; let bl;
+    try { bl = job.format === '3mf' ? await modell3mf(r, k) : stlBinary(r, k); } catch (e) { alert('Speichern fehlgeschlagen (' + k + '): ' + e.message); continue; }
+    const t = (job.targets && job.targets[k]) || { name: expName(k, m.h, job.format) };
     writeTarget(t, bl).catch(e => alert('Speichern fehlgeschlagen (' + k + '): ' + e.message));
     const n = r.index.length / 3; info.push(k + ': ' + Math.round(n / 1000) + 'k Δ' + (r.trisBefore ? ' (statt ' + Math.round(r.trisBefore / 1000) + 'k)' : '') + ', ' + fmtDE(bl.size / 1048576) + ' MB'); }
   lastExpInfo = info.join(' · ');
 }
+const expFormat = () => { const e = $('#expFmt'); return e ? e.value : 'stl'; };
+const expName = (k, h, f) => fileName(k, h).replace(/\.stl$/, '.' + f);
+if ($('#expFmt')) $('#expFmt').addEventListener('change', () => { const f = expFormat(); $('#expFarbe').style.display = f === '3mf' ? '' : 'none';
+  document.querySelectorAll('[data-exp]').forEach(b => { b.textContent = b.textContent.replace(/STL|3MF/, f.toUpperCase()); }); });
 document.querySelectorAll('[data-exp]').forEach(b => b.addEventListener('click', async () => {
   if (!(await firstExportHint())) return;                // v7.12: einmaliger Hinweis Passungstest/Sicherheit
-  const what = b.dataset.exp, h = +$('#expRes').value;
-  const parts = what === 'both' ? ['ring', 'cage'] : [what];
+  const format = expFormat(), what = b.dataset.exp, h = +$('#expRes').value;
+  const parts = what === 'both' ? MODELL.teile.filter(t => !t.hilfsteil).map(t => t.id) : [what];
   const simp = +$('#expSimp').value, p0 = Object.assign({}, params);
   // Speicherort zuerst wählen (der Systemdialog braucht den Klick), gerechnet wird danach
   for (const pt of parts) {
-    const t = await pickTarget(fileName(pt, h), 'stl', 'stl-export'); if (!t) continue;
-    queue.push({ job: 'export', params: Object.assign({}, p0), h, simp, parts: [pt], drawing: false, targets: { [pt]: t } });
+    const t = await pickTarget(expName(pt, h, format), format, 'stl-export'); if (!t) continue;
+    queue.push({ job: 'export', format, params: Object.assign({}, p0), h, simp, parts: [pt], drawing: false, targets: { [pt]: t } });
     pump();
   }
 }));
 /* Einstellungen speichern/laden: alle Parameter + Bedienung (Auflösungen, Ansicht, Anzeige) */
-const UI_KEYS = ['expRes', 'expSimp', 'prevRes', 'fineRes', 'showRing', 'showCage', 'showDummy', 'explode', 'clipMode', 'clipPos', 'smSens', 'smInvPan', 'smInvUp', 'smInvZoom', 'smInvRot', 'smInvTilt'];
+const UI_KEYS = ['expRes', 'expSimp', 'expFmt', 'design', ...FARBFELDER.filter(f => !f.fest).flatMap(f => ['farbe_' + f.id, 'mat_' + f.id]), 'prevRes', 'fineRes', ...MODELL.teile.map(t => t.zeigen).filter(Boolean), 'explode', 'clipMode', 'clipPos', 'smSens', 'smInvPan', 'smInvUp', 'smInvZoom', 'smInvRot', 'smInvTilt'];
 function uiState() {
   const u = {};
   for (const id of UI_KEYS) { const el = document.getElementById(id); if (el) u[id] = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value; }
@@ -3772,17 +4280,21 @@ function applyUi(u) {
   if (u.splitPos != null) setSplit(u.splitPos);
   if (Array.isArray(u.groupsOpen)) document.querySelectorAll('#groups details.grp, #groups details.sub').forEach((d, i) => { if (u.groupsOpen[i] != null) d.open = !!u.groupsOpen[i]; });
 }
-$('#saveJson').addEventListener('click', () => saveAs(new Blob([JSON.stringify(Object.assign({ _ver: APP_VER }, params, { _ui: uiState() }), null, 2)], { type: 'application/json' }), withStamp(I18N.en ? 'cagesmith-settings.json' : 'cagesmith-einstellungen.json'), 'json', 'settings'));
+$('#saveJson').addEventListener('click', () => saveAs(new Blob([JSON.stringify(Object.assign({ _ver: APP_VER, _modell: MODELL.id }, params, { _ui: uiState() }), null, 2)], { type: 'application/json' }), withStamp(MODELL.dateiEinstellungen), 'json', 'settings'));
 $('#loadJson').addEventListener('click', () => $('#fileIn').click());
 $('#fileIn').addEventListener('change', async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { const o = JSON.parse(await f.text()); const ui = o._ui, fv = typeof o._ver === 'string' ? o._ver : null; delete o._ui; delete o._ver; migrate(o); for (const k in o) if (!(k in DEF) && k !== 'cLen') delete o[k]; params = Object.assign({}, DEF, o); syncUI(); markCustom(null); applyUi(ui); schedulePreview(true);
-    if (rnGeo(fv)) rnBox(rnT().file(fv), rnHTML(fv, true), rnT().warn); }   // ältere Datei: geänderte Formen/Passung melden
+  try { const o = JSON.parse(await f.text()); const ui = o._ui, fv = typeof o._ver === 'string' ? o._ver : null; const mo = o._modell; delete o._ui; delete o._ver; delete o._modell;
+    if (mo && mo !== MODELL.id) { alert('Diese Einstellungen gehören zu einem anderen Modell.'); e.target.value = ''; return; }
+    if (MODELL.umrechnen) MODELL.umrechnen(o); for (const k in o) if (!(k in DEF) && !(MODELL.altFelder || []).includes(k)) delete o[k]; params = Object.assign({}, DEF, o); syncUI(); if (MODELL.vonHand) MODELL.vonHand(null); applyUi(ui); schedulePreview(true);
+    if (MODELL.nachLaden) MODELL.nachLaden(fv); }
   catch (err) { alert('Datei konnte nicht gelesen werden: ' + err.message); }
   e.target.value = '';
 });
 
 /* ================= Start ================= */
+let rdT = null;
+new ResizeObserver(() => { clearTimeout(rdT); rdT = setTimeout(drawAll, 150); }).observe($('#draw'));
 buildUI();
 newWorker();
 resize();
@@ -3804,6 +4316,8 @@ function migrate(o) {
   }
   delete o.hYmin; delete o.hYmax; delete o.lEnd;
   delete o.lBodyD; delete o.lFrontLen; delete o.cOffY;          // entfallen (Aufsatz, Querversatz)
+  if (o.cHalfOn != null) { if (o.cWinMode == null) o.cWinMode = +o.cHalfOn ? 1 : 0; delete o.cHalfOn; }   // v7.15: Haken -> Auswahl „Fensteraufteilung“
+  if (o.txtOn == null && (o.txtA || o.txtB)) o.txtOn = 1;
   delete o.cTipFlatT;                                            // entfallen (v6.7: Wand unter der Auflage = Kappendicke)
   // v6.9: messbare Nasenhöhen (gesamt), Einstecktiefe ab Mitte, eine Wand um Bolzen/Nase, ein Spiel Ring<->Käfig
   const bD = o.lBoreD != null ? +o.lBoreD : DEF.lBoreD;
@@ -3858,27 +4372,31 @@ function valueOf(kind, e) { const K = KINDS[kind]; return e.factory ? 'f:' + e.i
 /* Externes Schloss: empfohlene Werte beim Einschalten anbieten (OK = übernehmen, Abbrechen = nur umschalten) */
 const EXT_PRESET = { lShDz: 2.4, hTop: 8, hBottom: 6, hWidth: 21.8, webW: 6 };   // Höhe: Achse folgt automatisch dem Ring (Rohr oder flach)
 function extPresetAsk() {
-  const ch = Object.keys(EXT_PRESET).filter(k => META[k] && +params[k] !== EXT_PRESET[k]);
+  werteAnbieten('Empfohlene Werte für das externe Schloss laden?', ['Bohrung über dem Ring (Höhe folgt dem Ring), niedrigerer und schmalerer Kasten, damit der Schlosskörper frei hängt.'], EXT_PRESET);
+}
+/* Rückfrage mit Tabelle alt → neu; Zeile { fertig: … } = schon übersetzt. OK übernimmt die Werte W, Abbrechen lässt alles, wie es ist */
+function werteAnbieten(titel, zeilen, W) {
+  const ch = Object.keys(W).filter(k => META[k] && +params[k] !== W[k]);
   if (!ch.length) return;
   const bg = document.createElement('div');
   bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:99999;display:flex;align-items:center;justify-content:center';
   bg.innerHTML = '<div style="background:#fff;padding:16px 18px;border-radius:8px;box-shadow:0 6px 30px rgba(0,0,0,.3);max-width:460px;font:14px/1.45 system-ui">'
-    + '<div style="font-weight:600;margin-bottom:6px">Empfohlene Werte für das externe Schloss laden?</div>'
-    + '<div style="margin-bottom:8px">Bohrung über dem Ring (Höhe folgt dem Ring), niedrigerer und schmalerer Kasten, damit der Schlosskörper frei hängt.</div>'
+    + '<div style="font-weight:600;margin-bottom:6px">' + escH(titel) + '</div>'
+    + zeilen.map(z => '<div style="margin-bottom:8px"' + (z.fertig ? ' translate="no">' + escH(z.fertig) : '>' + escH(z)) + '</div>').join('')
     + '<table style="border-collapse:collapse;margin-bottom:12px;font-size:13px"></table>'
     + '<div style="display:flex;gap:6px;justify-content:flex-end"><button data-a="n">Abbrechen</button><button data-a="y" class="primary">OK</button></div></div>';
   const tb = bg.querySelector('table');
   for (const k of ch) {
     const tr = document.createElement('tr');
     const td = (t, st) => { const c = document.createElement('td'); c.textContent = t; c.style.cssText = 'padding:1px 8px 1px 0;' + (st || ''); tr.appendChild(c); };
-    td(META[k].label); td(fmtVal(k, params[k]), 'color:#888;text-align:right'); td('→'); td(fmtVal(k, EXT_PRESET[k]), 'font-weight:600;text-align:right');
+    td(META[k].label); td(fmtVal(k, params[k]), 'color:#888;text-align:right'); td('→'); td(fmtVal(k, W[k]), 'font-weight:600;text-align:right');
     tb.appendChild(tr);
   }
   const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   bg.addEventListener('click', (e) => {
     const a = e.target.dataset && e.target.dataset.a; if (!a && e.target !== bg) return; close();
-    if (a === 'y') { for (const k of ch) { params[k] = EXT_PRESET[k]; markCustom(k); } syncUI(); schedulePreview(); }
+    if (a === 'y') { for (const k of ch) { params[k] = W[k]; markCustom(k); } syncUI(); schedulePreview(); }
   });
   document.addEventListener('keydown', onKey);
   document.body.appendChild(bg); bg.querySelector('[data-a="y"]').focus();
@@ -3936,6 +4454,8 @@ $('#fitChk').addEventListener('change', (e) => {
 
 /* ---- Editor (Modus veK = 'um' | 'cv') ---- */
 let veK = 'cv', veSel = 0;
+const TXT_KEYS = Object.keys(DEF).filter(k => NUR_EINSTELLUNG(k) && k !== 'txtVorl');
+const mitText = (v) => v.keys.includes('txtOn');            // Nutzermaß mit eigener Beschriftung (Haken gilt für alle txt-Regler zusammen)
 const veKind = () => KINDS[veK];
 const veAll = () => [...veKind().factory, ...veKind().user];
 function veCur() { return veAll()[veSel]; }
@@ -3969,6 +4489,8 @@ function veRender() {
   for (const id of ['veTake', 'veKeepUser', 'veKeepNone', 'veDel', 'veUp', 'veDown']) $('#' + id).disabled = ro;
   $('#veCopy').textContent = ro ? 'Als Kopie bearbeiten' : 'Duplizieren';
   $('#veRo').style.display = ro ? '' : 'none';
+  $('#veTxtRow').style.display = cv ? 'none' : ''; $('#veTxt').checked = mitText(v); $('#veTxt').disabled = ro;
+  $('#veTxtNow').textContent = !mitText(v) ? '' : +v.params.txtOn && (v.params.txtA || v.params.txtB) ? '„' + [v.params.txtB, v.params.txtA].filter(Boolean).join(' / ') + '“' : '(' + I18N.t('ohne Text') + ')';
   const openState = {}; $('#veTable').querySelectorAll('details').forEach(d => { openState[d.dataset.g] = d.open; });
   const uk = umKeys();
   // v7.9: Werte der Variante direkt bearbeitbar (nicht ab Werk); ⇐ übernimmt den aktuellen Wert nur dieser Zeile
@@ -3985,6 +4507,7 @@ function veRender() {
     for (const p of g.params) {
       const k = p[0];
       if (subAt[k]) pend = `<tr class="veSub"><td colspan="${cv ? 5 : 4}">${subAt[k]}</td></tr>`;
+      if (NUR_EINSTELLUNG(k)) { pend = ''; continue; }
       if (K.allowed && !K.allowed.includes(k)) continue;
       rows += pend; pend = '';
       const vv = v.params[k], cvv = params[k], diff = Math.abs(+vv - +cvv) > 1e-9 || (BASE_DEP[k] && +v.params['ov_' + k] !== +params['ov_' + k]);
@@ -4046,7 +4569,12 @@ function wireVarEditor() {
   $('#veDown').addEventListener('click', () => { const i = veUserIdx(), u = U(); if (i < 0 || i >= u.length - 1) return; [u[i + 1], u[i]] = [u[i], u[i + 1]]; veSel++; markDirty(); veRender(); });
   $('#veName').addEventListener('input', () => { const v = veCur(); if (v.factory) return; v.name = $('#veName').value; markDirty(); const it = $('#veList .veItem.sel'); if (it) it.textContent = v.name; });
   $('#veTake').addEventListener('click', () => { const v = veCur(); if (v.factory) return; v.params = Object.assign({}, params); markDirty(); veRender(); });
-  $('#veKeepUser').addEventListener('click', () => { const v = veCur(); if (v.factory) return; v.keys = veKind().defKeys.slice(); if (v.force) v.force = []; markDirty(); veRender(); });
+  $('#veTxt').addEventListener('change', () => {              // übernimmt beim Setzen die aktuelle Beschriftung
+    const v = veCur(); if (v.factory) return; v.keys = v.keys.filter(k => !NUR_EINSTELLUNG(k));
+    if ($('#veTxt').checked) { v.keys.push(...TXT_KEYS); for (const k of TXT_KEYS) v.params[k] = params[k]; }
+    markDirty(); veRender();
+  });
+  $('#veKeepUser').addEventListener('click', () => { const v = veCur(); if (v.factory) return; v.keys = veKind().defKeys.concat(mitText(v) ? TXT_KEYS : []); if (v.force) v.force = []; markDirty(); veRender(); });
   $('#veKeepNone').addEventListener('click', () => { const v = veCur(); if (v.factory) return; v.keys = []; if (v.force) v.force = []; markDirty(); veRender(); });
   $('#veApply').addEventListener('click', () => { const v = veCur(); applyEntry(veK, v); fillSel(veK, valueOf(veK, v)); veRender(); });
   $('#veSave').addEventListener('click', veSaveFile);
@@ -4057,10 +4585,14 @@ function wireVarEditor() {
   });
   window.addEventListener('beforeunload', (e) => { if (!window.__langSwitch && (KINDS.um.dirty || KINDS.cv.dirty)) { e.preventDefault(); e.returnValue = ''; } });
 }
+function veDatei() {                                          // Text nur bei Nutzermaßen mit Haken „Beschriftung mitspeichern“
+  const cv = veK === 'cv', ohne = (p) => Object.fromEntries(Object.entries(p).filter(([k]) => !NUR_EINSTELLUNG(k)));
+  const items = veKind().user.map(v => Object.assign({ name: v.name, params: !cv && mitText(v) ? v.params : ohne(v.params), keys: v.keys }, cv ? { force: v.force } : {}));
+  return JSON.stringify({ type: veKind().type, version: 1, items }, null, 2);
+}
 async function veSaveFile() {
   const K = veKind();
-  const o = { type: K.type, version: 1, items: K.user.map(v => veK === 'cv' ? { name: v.name, params: v.params, keys: v.keys, force: v.force } : { name: v.name, params: v.params, keys: v.keys }) };
-  const ok = await saveAs(new Blob([JSON.stringify(o, null, 2)], { type: 'application/json' }), withStamp(K.fileName), 'json', veK === 'cv' ? 'variants' : 'usermeasures');
+  const ok = await saveAs(new Blob([veDatei()], { type: 'application/json' }), withStamp(K.fileName), 'json', veK === 'cv' ? 'variants' : 'usermeasures');
   if (!ok) return false;
   K.dirty = false; $('#veDirty').style.display = 'none';
   return true;
@@ -4075,7 +4607,7 @@ function veLoadText(txt) {
   let items;
   if (o && (o.type === K.type || o.type === K.oldType) && Array.isArray(o.items)) {
     items = o.items.map(v => {
-      const keys = (Array.isArray(v.keys) ? v.keys : K.defKeys).filter(k => k in DEF && (!K.allowed || K.allowed.includes(k)));
+      const keys = (Array.isArray(v.keys) ? v.keys : K.defKeys).filter(k => k in DEF && (!NUR_EINSTELLUNG(k) || veK === 'um') && (!K.allowed || K.allowed.includes(k)));
       const e = { name: String(v.name || K.one), params: cleanParams(v.params), keys };
       if (veK === 'cv') e.force = (Array.isArray(v.force) ? v.force : []).filter(k => keys.includes(k));
       return e;
@@ -4093,12 +4625,29 @@ function veLoadText(txt) {
 }
 fillSel('um', 'f:std'); fillSel('cv', 'f:std'); wireVarEditor();
 
-/* ---- Sprache DE | EN (v7.12): Umschalten lädt die Seite neu; Einstellungen, Auswahl und geladene Nutzermaße/Varianten werden mitgenommen ---- */
-window.__langStash = () => ({
-  p: params, ui: uiState(), um: $('#umSel').value, cv: $('#variant').value,
-  umRef: KINDS.um.ref ? valueOf('um', KINDS.um.ref) : null, cvRef: KINDS.cv.ref ? valueOf('cv', KINDS.cv.ref) : null,
-  umU: KINDS.um.user, cvU: KINDS.cv.user, umD: KINDS.um.dirty, cvD: KINDS.cv.dirty, note: $('#varNote').style.display === 'none' ? '' : 1,
-});
+/* ================= Beschriftung der Schlosshülle (v7.16): Vorlagen und Vorschlag für die Wandstärke ================= */
+const TEXTVORLAGEN = META.txtVorl.opts.slice(1).map(o => o[1].split(' / '));   // [erste Zeile, zweite Zeile]
+let wandFrage = false, wandGefragt = false;                 // wandFrage: Antwort des Rechenkerns steht aus; wandGefragt: Dialog war schon da
+// Vorlage in Leserichtung einsetzen: normal steht die erste Zeile auf der Schräge (oben), auf den Kopf gestellt auf der Front
+function vorlageEinsetzen(v) { const kopf = +params.txtDreh; params.txtB = v[kopf ? 1 : 0]; params.txtA = v[kopf ? 0 : 1]; }
+function textGeschaltet(k, v) {
+  if (k === 'txtOn' && v && !params.txtA && !params.txtB) vorlageEinsetzen(TEXTVORLAGEN[0]);
+  if (k === 'txtVorl') { if (v) vorlageEinsetzen(TEXTVORLAGEN[v - 1]); params.txtVorl = 0; }
+  if (k === 'txtDreh' && TEXTVORLAGEN.some(t => t.includes(params.txtA) && t.includes(params.txtB))) [params.txtA, params.txtB] = [params.txtB, params.txtA];   // Vorlage: Lesereihenfolge erhalten
+  if ((k === 'txtAM' || k === 'txtBM') && v === 2) { wandFrage = true; wandGefragt = false; }                   // „vertieft“ gewählt: immer prüfen
+  else if (!wandGefragt && +params.txtOn && ((params.txtA && +params.txtAM === 2) || (params.txtB && +params.txtBM === 2))) wandFrage = true;   // Text geändert: nur bis zur ersten Antwort
+  syncUI(); schedulePreview();
+}
+function wandAnbieten(V) {
+  if (!wandFrage) return; wandFrage = false; if (!V) return;
+  wandGefragt = true;
+  const mm = (i) => i.h ? fmtDE(i.h) + ' mm' : '–';
+  const gr = V.jetzt.map((i, n) => i.vertieft ? I18N.t(i.name) + ': ' + mm(i) + ' → ' + mm(V.dann[n]) : '').filter(Boolean).join(' · ');
+  werteAnbieten('Hülle vorn für die vertiefte Schrift verstärken?', ['Die Wand ist stellenweise zu dünn, deshalb wird die Schrift kleiner oder flacher. Mit dickerer Front passt sie besser.',
+    { fertig: I18N.t('Schrifthöhe') + ' ' + gr }, 'Der Schlosskasten steht dann vorn weiter vor. Ring und Schloss ändern sich nicht, neu gedruckt wird nur der Käfig.'], { hFrontX: V.wand });
+}
+/* ---- Sprache DE | EN (v7.12): Umschalten lädt die Seite neu; Regler, Ansicht und Modell-Zustand (MODELL.sprachMerken) werden mitgenommen ---- */
+window.__langStash = () => Object.assign({ modell: location.pathname, p: params, ui: uiState() }, MODELL.sprachMerken ? MODELL.sprachMerken() : {});
 document.querySelectorAll('#langSw button').forEach(b => {
   b.classList.toggle('on', b.dataset.lang === I18N.lang);
   b.addEventListener('click', () => { window.__langSwitch = true; I18N.setLang(b.dataset.lang); });
@@ -4266,15 +4815,25 @@ const HELP = {
     first: { text: 'Before the first print: check the fit with the fit test first and read the safety notes.', help: 'Read help & safety', go: 'Continue export' },
   },
 };
-const helpL = () => HELP[I18N.lang] || HELP.de;
 /* ---- Versionshinweise (v7.14) ----
    Bei jedem Release oben in RELNOTES einen Eintrag ergänzen und APP_VER anpassen (build.ps1 bricht ab, wenn beides nicht zur README-Version passt).
    Punkte mit 1 dahinter ändern Form oder Passung bestehender Einstellungen: Dafür gibt es eine Warnung – beim ersten Öffnen der neuen Version
    (wer CageSmith schon benutzt hat) und beim Laden einer Einstellungsdatei aus einer älteren Version (Dateien tragen seit v7.14 "_ver"). */
-const APP_VER = '7.14.1';
 const RN_BASE = '7.11';                 // letzte Version ohne gemerkte Versionsnummer: bisherige Nutzer gelten als auf diesem Stand
 const RN_OLD_UNTIL = '2027-06-30';      // bis dahin zeigt die Begrüßung (Erstbesuch) zusätzlich die ⚠-Punkte seit v7.11: frühere v7.11-Nutzer sind von Neulingen nicht zu unterscheiden
 const RELNOTES = [
+  { v: '7.16', d: '2026-12-25',
+    de: [['Beschriftung: eigener Text auf der Front und auf der Schräge der Schlosshülle, erhaben oder vertieft, mit Textvorlagen und Symbolen (D · Schlosskasten & Hülle → Beschriftung).'],
+         ['Designvorschau in der 3D-Ansicht: Ring, Käfig und Schrift mit eigenen Farben und Materialien.'],
+         ['Export als 3MF: Die Schrift ist für den Mehrfarbdruck schon eingefärbt.'],
+         ['Nutzermaße: Die Beschriftung lässt sich mitspeichern (Nutzermaße… → „Beschriftung mitspeichern“).']],
+    en: [['Lettering: your own text on the front and on the slope of the lock shell, raised or engraved, with text templates and symbols (D · Lock housing & shell → Lettering).'],
+         ['Design preview in the 3D view: ring, cage and lettering with their own colours and materials.'],
+         ['Export as 3MF: the lettering is already coloured for multi-colour printing.'],
+         ['Measurements: the lettering can be stored with a measurement set (Measurements… → “Include lettering”).']] },
+  { v: '7.15', d: '2026-12-25',
+    de: [['Fenster: neue Auswahl „Fensteraufteilung“ – gleiche Anzahl rundum (wie bisher), eigene Anzahl für die untere Käfighälfte („Querringe unten“) oder etwa gleich hohe Fenster (kurze Spalten bekommen weniger Fenster, auch mit Fensterversatz).']],
+    en: [['Windows: new choice “Window layout” – same count all round (as before), own count for the lower half of the cage (“Cross rings, lower half”) or windows of about equal height (short columns get fewer windows, also with window offset).']] },
   { v: '7.14.1', d: '2026-12-22',
     de: [['Beim ersten Besuch öffnet sich die Seite „Über“ mit Hinweisen zum Start; die Versionshinweise erreichen jetzt auch frühere Nutzer.']],
     en: [['On the first visit the “About” page opens with tips to get started; the release notes now also reach earlier users.']] },
@@ -4356,16 +4915,18 @@ function rnOnStart() {
   if (!verLt(seen, APP_VER)) return;
   rnBox(rnT().head(APP_VER), rnHTML(seen), rnGeo(seen) ? rnT().warn : '');
 }
+/* ---- Hilfe-Fenster: Texte kommen aus HELP des Modells ---- */
+const helpL = () => HELP[I18N.lang] || HELP.de;
 function helpOpen(tab, intro) {
   const H = helpL(), dlg = $('#helpDlg');
   $('#helpTitle').textContent = H.title; $('#helpX').title = H.close;
-  const tabs = H.tabs.slice(); tabs.splice(tabs.length - 1, 0, ['news', rnT().tab, '']);
+  const tabs = H.tabs.slice(), neues = typeof RELNOTES !== 'undefined'; if (neues) tabs.splice(tabs.length - 1, 0, ['news', rnT().tab, '']);
   $('#helpTabs').innerHTML = tabs.map(x => `<button type="button" data-t="${x[0]}">${x[1]}</button>`).join('');
   const show = (id) => {
     const x = tabs.find(x => x[0] === id) || tabs[0];
     $('#helpTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === x[0]));
     $('#helpBody').innerHTML = x[0] === 'news' ? rnHTML(null) + '<p class="warn">' + rnT().warn + '</p>' : x[2]; $('#helpBody').scrollTop = 0;
-    if (x[0] === 'about' && intro) $('#helpBody').insertAdjacentHTML('afterbegin', rnIntro());
+    if (x[0] === 'about' && intro && neues) $('#helpBody').insertAdjacentHTML('afterbegin', rnIntro());
     if (x[0] === 'about') { const o = $('#helpOnline'); if (o) { $('#helpBody').appendChild(o); o.style.display = ''; } }
   };
   $('#helpTabs').querySelectorAll('button').forEach(b => b.addEventListener('click', () => show(b.dataset.t)));
@@ -4381,9 +4942,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#help
 /* einmaliger Hinweis vor dem ersten STL-Export (nicht beim Passungstest); gemerkt im Browser */
 function firstExportHint() {
   let seen = false; try { seen = !!localStorage.getItem('cagesmithExportHint'); } catch (e) { }
-  if (seen || +params.fitTest) return Promise.resolve(true);
+  if (seen || (MODELL.exportHinweis && !MODELL.exportHinweis())) return Promise.resolve(true);
   try { localStorage.setItem('cagesmithExportHint', '1'); } catch (e) { }
-  const F = helpL().first;
+  const F = helpL().first; if (!F) return Promise.resolve(true);
   return new Promise((res) => {
     const bg = document.createElement('div'); bg.setAttribute('translate', 'no');
     bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:99999;display:flex;align-items:center;justify-content:center';
@@ -4394,16 +4955,24 @@ function firstExportHint() {
     document.body.appendChild(bg); bg.querySelector('[data-a="g"]').focus();
   });
 }
+/* ---- Sprachwechsel lädt die Seite neu: Auswahl und geladene Nutzermaße/Varianten mitnehmen (Regler und Ansicht merkt die gemeinsame Oberfläche) ---- */
+function sprachMerken() {
+  return { um: $('#umSel').value, cv: $('#variant').value,
+    umRef: KINDS.um.ref ? valueOf('um', KINDS.um.ref) : null, cvRef: KINDS.cv.ref ? valueOf('cv', KINDS.cv.ref) : null,
+    umU: KINDS.um.user, cvU: KINDS.cv.user, umD: KINDS.um.dirty, cvD: KINDS.cv.dirty };
+}
+function sprachHolen(s) {
+  for (const [kind, u, d, ref, val] of [['um', s.umU, s.umD, s.umRef, s.um], ['cv', s.cvU, s.cvD, s.cvRef, s.cv]]) {
+    const K = KINDS[kind]; if (Array.isArray(u)) K.user = u; K.dirty = !!d;
+    K.ref = (ref && entryByValue(kind, ref)) || K.factory[0];
+    fillSel(kind, val);
+  }
+}
 (function restoreLang() {
-  const s = I18N.takeStash(); if (!s || !s.p) return;
+  const s = I18N.takeStash(); if (!s || !s.p || (s.modell && s.modell !== location.pathname)) return;
   try {
-    for (const [kind, u, d, ref, val] of [['um', s.umU, s.umD, s.umRef, s.um], ['cv', s.cvU, s.cvD, s.cvRef, s.cv]]) {
-      const K = KINDS[kind]; if (Array.isArray(u)) K.user = u; K.dirty = !!d;
-      K.ref = (ref && entryByValue(kind, ref)) || K.factory[0];
-      fillSel(kind, val);
-    }
+    if (MODELL.sprachHolen) MODELL.sprachHolen(s);
     params = Object.assign({}, DEF, s.p);
-    const fc = $('#fitChk'); if (fc) fc.checked = !!+params.fitTest;
     syncUI(); applyUi(s.ui); schedulePreview(true);
   } catch (e) { console.warn('Sprachwechsel: Zustand nicht übernommen', e); }
 })();
@@ -4421,7 +4990,7 @@ rnOnStart();                                             // Versionshinweise nac
 </style>
 <script>
 (() => {
-  const NAME = 'CageSmith', VERSION = '7.14.1', DATUM = '22.12.2026';
+  const NAME = 'CageSmith', VERSION = '7.16', DATUM = '25.12.2026';
   const HOST = 'cagesmith3d.github.io', PAGES = 'https://cagesmith3d.github.io/cagesmith/', REPO = 'https://github.com/cagesmith3d/cagesmith', UNTERSTUETZEN = '';
   const EN = typeof I18N !== 'undefined' && I18N.en;
   const T = EN ? {
